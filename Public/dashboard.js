@@ -2722,6 +2722,19 @@ function refreshSelfDriveQuoteFromBooking() {
 }
 
 let _systemQuoteContext = null;
+let _systemQuoteDirty = false;
+
+function setSystemQuoteDirty(isDirty) {
+    _systemQuoteDirty = isDirty;
+    const button = document.querySelector('.system-quote-summary-top .btn-primary');
+    const status = document.getElementById('sqRecalculateStatus');
+    if (button) button.classList.toggle('is-dirty', isDirty);
+    if (status) status.hidden = !isDirty;
+}
+
+function markSystemQuoteDirty() {
+    if (_systemQuoteContext) setSystemQuoteDirty(true);
+}
 
 function getSystemQuoteBookingDateTime(booking, dateField, timeField) {
     const date = String(booking?.[dateField] || '').trim();
@@ -2838,7 +2851,7 @@ function renderSystemQuoteAddOns(addOns, booking) {
         checkbox.value = addOn.id || addOn.label;
         checkbox.checked = selected.has(String(addOn.id || '').toLowerCase()) ||
             selected.has(String(addOn.label || '').toLowerCase());
-        checkbox.addEventListener('change', () => recalculateSystemQuote());
+        checkbox.addEventListener('change', markSystemQuoteDirty);
         const name = document.createElement('span');
         name.textContent = addOn.label || 'Add-on';
         const price = document.createElement('strong');
@@ -2894,6 +2907,7 @@ async function openSystemQuotation(refNum) {
         const returnFee = rates.selfDriveReturn.find(row => String(row.location || '').trim() === returnLocation);
 
         _systemQuoteContext = { booking, rates, vehicleRate, overtimeRate, vehicleType };
+        setSystemQuoteDirty(false);
         currentQuotingRef = booking.ref;
         document.getElementById('systemQuoteBookingRef').textContent = booking.ref;
         document.getElementById('sqVehicleType').value = vehicleType;
@@ -2931,7 +2945,7 @@ async function openSystemQuotation(refNum) {
     }
 }
 
-function toggleSystemQuoteOverride(type) {
+function toggleSystemQuoteOverride(type, markDirty = false) {
     if (type === 'rate') {
         const enabled = document.getElementById('sqUseCustomRate')?.checked === true;
         ['sqCustomBaseRate', 'sqCustomOvertimeRate'].forEach(id => {
@@ -2943,7 +2957,7 @@ function toggleSystemQuoteOverride(type) {
         const input = document.getElementById('sqCustomDiscount');
         if (input) input.disabled = !enabled;
     }
-    recalculateSystemQuote();
+    if (markDirty) markSystemQuoteDirty();
 }
 
 function recalculateSystemQuote(showValidation = false) {
@@ -3046,6 +3060,7 @@ function recalculateSystemQuote(showValidation = false) {
         totalDue,
         deposit
     };
+    setSystemQuoteDirty(false);
     return true;
 }
 
@@ -3076,9 +3091,20 @@ function cancelSystemQuotation() {
 
 async function submitSystemQuotation() {
     if (!ensureAuth()) return;
-    if (!recalculateSystemQuote(true)) return;
+    if (_systemQuoteDirty) {
+        const message = 'You have unsaved quote changes. Click Recalculate before submitting.';
+        const errorElement = document.getElementById('sqQuoteError');
+        errorElement.textContent = message;
+        errorElement.hidden = false;
+        showNotificationToast(message, 'warning');
+        return;
+    }
     if (!currentQuotingRef || !_systemQuoteContext) {
         showNotificationToast('No booking reference found.', 'error');
+        return;
+    }
+    if (!_systemQuoteContext.calculation) {
+        showNotificationToast('Recalculate the quotation before submitting.', 'error');
         return;
     }
 
@@ -3726,6 +3752,11 @@ async function executeQuoteAction(actionType) {
     
     if (actionType === 'download-pdf') {
         try {
+            const isSystemQuoteVisible = document.getElementById('systemQuotationView')?.style.display === 'block';
+            if (isSystemQuoteVisible && _systemQuoteDirty) {
+                showNotificationToast('You have unsaved quote changes. Click Recalculate before downloading the PDF.', 'warning');
+                return;
+            }
             if (DEBUG) console.log("Starting PDF generation...");
             const refNum = currentQuotingRef || document.getElementById("fpRef")?.innerText || "QUOTE-TEMP";
             if (DEBUG) console.log("Reference Number:", refNum);
@@ -3750,8 +3781,11 @@ async function executeQuoteAction(actionType) {
                 console.warn("Could not fetch saved quote data:", fetchError);
             }
 
-            if (document.getElementById('systemQuotationView')?.style.display === 'block' && _systemQuoteContext) {
-                if (!recalculateSystemQuote(true)) return;
+            if (isSystemQuoteVisible && _systemQuoteContext) {
+                if (!_systemQuoteContext.calculation) {
+                    showNotificationToast('Recalculate the quotation before downloading the PDF.', 'error');
+                    return;
+                }
                 savedQuoteData = {
                     ...(savedQuoteData || {}),
                     breakdownDetails: getSystemQuotePdfBreakdown(_systemQuoteContext.calculation),

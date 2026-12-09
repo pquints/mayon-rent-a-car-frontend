@@ -14,7 +14,7 @@
         }
     </script>
     <title>Mayon Rent a Car - Login Portal</title>
-    <link rel="stylesheet" href="dashboard-style.css?v=20261210-02">
+    <link rel="stylesheet" href="dashboard-style.css?v=20261210-03">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/svg+xml" href="images/Mayon.svg?v=20260713">
     <link rel="shortcut icon" href="images/Mayon.svg?v=20260713">
@@ -837,8 +837,8 @@
                             <div class="system-quote-field-grid">
                                 <div class="system-quote-field"><label for="sqRentalType">Rental type</label><input id="sqRentalType" type="text" value="Self-Drive" readonly></div>
                                 <div class="system-quote-field"><label for="sqVehicleType">Vehicle type</label><input id="sqVehicleType" type="text" readonly></div>
-                                <div class="system-quote-field"><label for="sqStartDateTime">Start date &amp; time</label><input id="sqStartDateTime" type="datetime-local" readonly></div>
-                                <div class="system-quote-field"><label for="sqEndDateTime">End date &amp; time</label><input id="sqEndDateTime" type="datetime-local" readonly></div>
+                                <div class="system-quote-field"><label for="sqStartDateTime">Start date &amp; time</label><input id="sqStartDateTime" type="datetime-local" oninput="markSystemQuoteDirty()" onchange="markSystemQuoteDirty()"></div>
+                                <div class="system-quote-field"><label for="sqEndDateTime">End date &amp; time</label><input id="sqEndDateTime" type="datetime-local" oninput="markSystemQuoteDirty()" onchange="markSystemQuoteDirty()"></div>
                             </div>
                             <div class="system-quote-field system-quote-addons-field">
                                 <span class="system-quote-field-label">Add-ons</span>
@@ -857,37 +857,37 @@
                                     <label for="sqSystemOvertimeRate">System overtime rate (₱ / hour)</label>
                                     <input id="sqSystemOvertimeRate" type="number" readonly>
                                 </div>
-                                <div class="system-quote-field system-quote-toggle-field">
-                                    <label><input id="sqUseCustomRate" type="checkbox" onchange="toggleSystemQuoteOverride('rate')"> Use custom rate</label>
+                                <div class="system-quote-field system-quote-toggle-field system-quote-field-full system-quote-custom-rate-heading">
+                                    <label><input id="sqUseCustomRate" type="checkbox" onchange="toggleSystemQuoteOverride('rate', true)"> Use custom rate</label>
                                 </div>
                                 <div class="system-quote-field">
                                     <label for="sqCustomBaseRate">Custom daily rate (₱)</label>
-                                    <input id="sqCustomBaseRate" type="number" min="0" step="0.01" disabled oninput="recalculateSystemQuote()">
+                                    <input id="sqCustomBaseRate" type="number" min="0" step="0.01" disabled oninput="markSystemQuoteDirty()">
                                 </div>
                                 <div class="system-quote-field">
                                     <label for="sqCustomOvertimeRate">Custom overtime rate (₱ / hour)</label>
-                                    <input id="sqCustomOvertimeRate" type="number" min="0" step="0.01" disabled oninput="recalculateSystemQuote()">
+                                    <input id="sqCustomOvertimeRate" type="number" min="0" step="0.01" disabled oninput="markSystemQuoteDirty()">
                                 </div>
                                 <div class="system-quote-field">
                                     <label for="sqDeliveryFee">Delivery fee (₱)</label>
-                                    <input id="sqDeliveryFee" type="number" min="0" step="0.01" oninput="recalculateSystemQuote()">
+                                    <input id="sqDeliveryFee" type="number" min="0" step="0.01" oninput="markSystemQuoteDirty()">
                                 </div>
                                 <div class="system-quote-field">
                                     <label for="sqReturnFee">Return fee (₱)</label>
-                                    <input id="sqReturnFee" type="number" min="0" step="0.01" oninput="recalculateSystemQuote()">
+                                    <input id="sqReturnFee" type="number" min="0" step="0.01" oninput="markSystemQuoteDirty()">
                                 </div>
                                 <div class="system-quote-field">
                                     <label for="sqSecurityDeposit">Security deposit (₱)</label>
-                                    <input id="sqSecurityDeposit" type="number" min="0" step="0.01" value="0" oninput="recalculateSystemQuote()">
+                                    <input id="sqSecurityDeposit" type="number" min="0" step="0.01" value="0" oninput="markSystemQuoteDirty()">
                                 </div>
-                                <div class="system-quote-field system-quote-toggle-field">
-                                    <label><input id="sqCustomDiscountEnabled" type="checkbox" onchange="toggleSystemQuoteOverride('discount')"> Custom less discount</label>
+                                <div class="system-quote-discount-group">
+                                    <label for="sqCustomDiscountEnabled"><input id="sqCustomDiscountEnabled" type="checkbox" onchange="toggleSystemQuoteOverride('discount', true)"> Custom less discount</label>
+                                    <div class="system-quote-field">
+                                        <label for="sqCustomDiscount">Custom less discount (₱)</label>
+                                        <input id="sqCustomDiscount" type="number" min="0" step="0.01" disabled oninput="markSystemQuoteDirty()">
+                                    </div>
                                 </div>
-                                <div class="system-quote-field">
-                                    <label for="sqCustomDiscount">Custom less discount (₱)</label>
-                                    <input id="sqCustomDiscount" type="number" min="0" step="0.01" disabled oninput="recalculateSystemQuote()">
-                                </div>
-                                <div class="system-quote-field">
+                                <div class="system-quote-field system-quote-field-full">
                                     <label for="sqQuotedAmount">Quoted amount (₱)</label>
                                     <input id="sqQuotedAmount" type="number" readonly>
                                 </div>
@@ -906,6 +906,7 @@
                                 <i class="fa-solid fa-rotate" aria-hidden="true"></i> Recalculate
                             </button>
                         </div>
+                        <p id="sqRecalculateStatus" class="system-quote-recalc-status" role="status" aria-live="polite" hidden>Unsaved changes — Click Recalculate</p>
                         <p class="system-quote-vat-note">VAT not applied.</p>
                         <div class="system-quote-duration" aria-live="polite">
                             <span>Computed duration</span>
@@ -925,8 +926,8 @@
                         </dl>
                         <div id="sqQuoteError" class="system-quote-error" role="alert" hidden></div>
                         <div class="system-quote-actions">
-                            <button type="button" class="btn-secondary" onclick="executeQuoteAction('download-pdf')">
-                                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download PDF quotation
+                            <button type="button" class="btn-secondary" title="Download PDF quotation" aria-label="Download PDF quotation" onclick="executeQuoteAction('download-pdf')">
+                                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download PDF
                             </button>
                             <button type="button" class="btn-primary" onclick="submitSystemQuotation()">Submit</button>
                             <button type="button" class="btn-secondary" onclick="cancelSystemQuotation()">Cancel</button>
@@ -1553,7 +1554,7 @@
         });
     </script>
     <script src="auth-utils.js?v=20261118-02"></script>
-    <script src="dashboard.js?v=20261210-02"></script>
+    <script src="dashboard.js?v=20261210-03"></script>
     
     <!-- USER FORM -->
     <div id="userModal" class="user-modal-overlay" style="display: none;">

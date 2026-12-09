@@ -7000,6 +7000,21 @@ body:has(#sidebar.collapsed) .user-modal-overlay {
     gap: 16px;
 }
 
+.system-quote-field-full {
+    grid-column: 1 / -1;
+}
+
+.system-quote-custom-rate-heading {
+    min-height: 0;
+    justify-content: flex-start;
+    padding-top: 12px;
+    border-top: 1px solid #e2e8f0;
+}
+
+.system-quote-custom-rate-heading label {
+    min-height: 24px;
+}
+
 .system-quote-field {
     display: flex;
     min-width: 0;
@@ -7045,10 +7060,36 @@ body:has(#sidebar.collapsed) .user-modal-overlay {
 }
 
 .system-quote-toggle-field input[type="checkbox"],
-.system-quote-addon input[type="checkbox"] {
+.system-quote-addon input[type="checkbox"],
+.system-quote-discount-group input[type="checkbox"] {
     width: 18px;
     height: 18px;
     accent-color: #0891b2;
+}
+
+.system-quote-discount-group {
+    display: grid;
+    min-width: 0;
+    align-content: end;
+    gap: 7px;
+}
+
+.system-quote-discount-group > label {
+    display: inline-flex;
+    min-height: 24px;
+    align-items: center;
+    gap: 9px;
+    color: #0f172a;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.system-quote-discount-group .system-quote-field {
+    gap: 7px;
+}
+
+.system-quote-field input:read-only {
+    font-weight: 700;
 }
 
 .system-quote-addons-field {
@@ -7096,6 +7137,19 @@ body:has(#sidebar.collapsed) .user-modal-overlay {
 
 .system-quote-summary-top .btn-primary {
     flex: 0 0 auto;
+}
+
+.system-quote-summary-top .btn-primary.is-dirty {
+    border-color: #d97706;
+    background: #d97706;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+.system-quote-recalc-status {
+    margin: 10px 0 0;
+    color: #b45309;
+    font-size: 0.82rem;
+    font-weight: 700;
 }
 
 .system-quote-vat-note {
@@ -7192,8 +7246,20 @@ body:has(#sidebar.collapsed) .user-modal-overlay {
 .system-quote-actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
     margin-top: 20px;
+}
+
+.system-quote-actions button {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 5px;
+    font-size: 0.72rem;
+    white-space: nowrap;
 }
 
 @media (max-width: 900px) {
@@ -7226,7 +7292,7 @@ body:has(#sidebar.collapsed) .user-modal-overlay {
     }
 
     .system-quote-actions {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
