@@ -2908,7 +2908,7 @@ async function openSystemQuotation(refNum) {
         document.getElementById('sqCustomDiscount').value = '';
         document.getElementById('sqDeliveryFee').value = Number(delivery?.rate) || 0;
         document.getElementById('sqReturnFee').value = Number(returnFee?.rate) || 0;
-        document.getElementById('sqSecurityDeposit').value = '5000';
+        document.getElementById('sqSecurityDeposit').value = '0';
         document.getElementById('sqRatesNotice').textContent =
             `Overtime rounds to whole hours (30 minutes or less rounds down; 31 or more rounds up). At 16 overtime hours, it converts to one full day.${overtimeRate.fullDayAfterHours ? ` This vehicle also converts overtime to a full day at ${overtimeRate.fullDayAfterHours} hours.` : ''}`;
         document.getElementById('sqQuoteError').hidden = true;
