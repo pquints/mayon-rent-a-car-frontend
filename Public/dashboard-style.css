@@ -3879,6 +3879,10 @@ body.is-fee-row-dragging {
         grid-column: 2;
     }
 
+    #selfDriveRatesTable .rates-table tbody td:nth-child(4) {
+        grid-column: 1;
+    }
+
     #selfDriveDeliveryRatesTable .rates-table tbody td:nth-child(2),
     #selfDriveReturnRatesTable .rates-table tbody td:nth-child(2) {
         grid-column: 1;
@@ -3904,6 +3908,7 @@ body.is-fee-row-dragging {
     #selfDriveRatesTable .rates-table tbody td:first-child::before { content: "Vehicle"; }
     #selfDriveRatesTable .rates-table tbody td:nth-child(2)::before { content: "Type"; }
     #selfDriveRatesTable .rates-table tbody td:nth-child(3)::before { content: "Daily Rate (₱)"; }
+    #selfDriveRatesTable .rates-table tbody td:nth-child(4)::before { content: "Overtime Rate (₱ / hour)"; }
     #selfDriveDeliveryRatesTable .rates-table tbody td:first-child::before,
     #selfDriveReturnRatesTable .rates-table tbody td:first-child::before { content: "Location"; }
     #selfDriveDeliveryRatesTable .rates-table tbody td:nth-child(2)::before,
@@ -6873,4 +6878,676 @@ body:has(#sidebar.collapsed) .user-modal-overlay {
 #vehicleManagementView .vehicle-toolbar .vehicle-filter:focus-within {
     border-color: #0891b2;
     box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.12);
+}
+
+#fullPageDetailsView .booking-quote-actions {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.booking-quote-dropdown {
+    position: relative;
+}
+
+.booking-quote-btn {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    border: 1px solid #0e7490;
+    border-radius: 8px;
+    background: #0891b2;
+    color: #fff;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.booking-quote-btn:hover {
+    background: #0e7490;
+}
+
+.booking-quote-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 6px);
+    right: 0;
+    display: none;
+    min-width: 160px;
+    padding: 6px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+}
+
+.booking-quote-menu.is-open {
+    display: grid;
+}
+
+.booking-quote-menu-item {
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #0f172a;
+    text-align: left;
+    cursor: pointer;
+}
+
+.booking-quote-menu-item:hover,
+.booking-quote-menu-item:focus-visible {
+    outline: none;
+    background: #ecfeff;
+    color: #0e7490;
+}
+
+.system-quotation-view {
+    margin-top: 20px;
+}
+
+.system-quotation-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.system-quotation-header h2,
+.system-quote-summary h3 {
+    margin: 0;
+    color: #0f172a;
+}
+
+.system-quotation-header p:last-child {
+    margin: 6px 0 0;
+    color: #64748b;
+}
+
+.system-quotation-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(320px, 0.8fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.system-quotation-form {
+    display: grid;
+    gap: 18px;
+}
+
+.system-quote-section,
+.system-quote-summary {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.system-quote-section h3 {
+    margin: 0 0 18px;
+    color: #0f172a;
+    font-size: 1rem;
+}
+
+.system-quote-field-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.system-quote-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.system-quote-field > label,
+.system-quote-field-label {
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.system-quote-field input:not([type="checkbox"]) {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+    color: #0f172a;
+}
+
+.system-quote-field input[readonly],
+.system-quote-field input:disabled {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.system-quote-toggle-field {
+    justify-content: flex-end;
+}
+
+.system-quote-toggle-field label {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    gap: 9px;
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.system-quote-toggle-field input[type="checkbox"],
+.system-quote-addon input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #0891b2;
+}
+
+.system-quote-addons-field {
+    margin-top: 18px;
+}
+
+.system-quote-addons-list {
+    display: grid;
+    gap: 8px;
+}
+
+.system-quote-addon {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    color: #334155;
+    cursor: pointer;
+}
+
+.system-quote-addon strong {
+    color: #0f172a;
+}
+
+.system-quote-note {
+    margin: 12px 0 0;
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+.system-quote-summary {
+    position: sticky;
+    top: 20px;
+}
+
+.system-quote-summary-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.system-quote-summary-top .btn-primary {
+    flex: 0 0 auto;
+}
+
+.system-quote-vat-note {
+    margin: 16px 0;
+    color: #64748b;
+    font-size: 0.82rem;
+}
+
+.system-quote-duration {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 16px;
+    padding: 14px;
+    border: 1px solid #bae6fd;
+    border-radius: 10px;
+    background: #f0f9ff;
+}
+
+.system-quote-duration span,
+.system-quote-duration small {
+    color: #475569;
+    font-size: 0.8rem;
+}
+
+.system-quote-duration strong {
+    color: #0c4a6e;
+    font-size: 1.2rem;
+}
+
+.system-quote-breakdown {
+    display: grid;
+    gap: 0;
+    margin: 0;
+}
+
+.system-quote-breakdown > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.system-quote-breakdown dt {
+    color: #475569;
+}
+
+.system-quote-breakdown dd {
+    margin: 0;
+    color: #0f172a;
+    font-weight: 700;
+    text-align: right;
+}
+
+.system-quote-breakdown .system-quote-breakdown-subtotal {
+    margin-top: 4px;
+    border-top: 1px solid #cbd5e1;
+    color: #0f172a;
+    font-weight: 700;
+}
+
+.system-quote-breakdown-due {
+    margin-top: 8px;
+    padding: 16px 12px !important;
+    border: 1px solid #99f6e4 !important;
+    border-radius: 10px;
+    background: #f0fdfa;
+}
+
+.system-quote-breakdown-due dt,
+.system-quote-breakdown-due dd {
+    color: #115e59;
+    font-size: 1.03rem;
+    font-weight: 800;
+}
+
+.system-quote-breakdown .system-quote-deposit {
+    margin-top: 10px;
+    padding-bottom: 0;
+    border-bottom: 0;
+    font-size: 0.83rem;
+}
+
+.system-quote-error {
+    margin-top: 14px;
+    padding: 11px 12px;
+    border: 1px solid #fecaca;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 0.85rem;
+}
+
+.system-quote-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+    .system-quotation-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .system-quote-summary {
+        position: static;
+    }
+}
+
+@media (max-width: 520px) {
+    .system-quotation-header {
+        align-items: flex-start;
+    }
+
+    .system-quote-section,
+    .system-quote-summary {
+        padding: 16px;
+    }
+
+    .system-quote-field-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .system-quote-summary-top {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .system-quote-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.self-drive-rates-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.self-drive-rates-heading h3,
+.self-drive-rate-filters h4,
+.self-drive-rate-form h4 {
+    margin: 0;
+    color: #0f172a;
+}
+
+.self-drive-rates-heading .rates-context-note,
+.self-drive-rate-form-heading p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 0.84rem;
+    line-height: 1.45;
+}
+
+.self-drive-rates-heading > button,
+.self-drive-rate-filter-actions,
+.self-drive-rate-form-actions {
+    flex: 0 0 auto;
+}
+
+.self-drive-rate-filters,
+.self-drive-rate-form {
+    margin: 0 0 16px;
+    padding: 18px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.self-drive-rate-filters h4 {
+    margin-bottom: 14px;
+}
+
+.self-drive-rate-filter-grid,
+.self-drive-rate-form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
+}
+
+.self-drive-rate-filter-grid > div:not(.self-drive-rate-filter-actions),
+.self-drive-rate-form-grid > div {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+}
+
+.self-drive-rate-filter-grid label,
+.self-drive-rate-form-grid label {
+    color: #475569;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+
+.self-drive-rate-filter-grid .rates-input,
+.self-drive-rate-form-grid .rates-input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+}
+
+.self-drive-rate-filter-actions,
+.self-drive-rate-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.self-drive-rate-form[hidden] {
+    display: none;
+}
+
+.self-drive-rate-form {
+    display: grid;
+    gap: 16px;
+}
+
+.self-drive-rate-form-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.self-drive-rate-actions {
+    justify-content: flex-start;
+    gap: 6px;
+}
+
+#selfDriveRatesTable .rates-table {
+    min-width: 930px;
+}
+
+#selfDriveRatesTable .rates-table td:last-child {
+    white-space: nowrap;
+}
+
+.self-drive-rates-empty {
+    padding: 22px !important;
+    color: #64748b !important;
+    text-align: center;
+}
+
+.system-quote-applied-rate {
+    margin: -4px 0 14px;
+    color: #0e7490;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+@media (max-width: 900px) {
+    .self-drive-rate-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .self-drive-rates-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .self-drive-rate-filter-grid,
+    .self-drive-rate-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .self-drive-rate-filter-actions,
+    .self-drive-rate-form-actions {
+        width: 100%;
+    }
+}
+
+#fullPageDetailsView .booking-details-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+#fullPageDetailsView .booking-details-heading h2 {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: clamp(1.05rem, 1.65vw, 1.35rem);
+    line-height: 1.25;
+}
+
+#fullPageDetailsView .booking-ref-label {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+#fullPageDetailsView #fpRef {
+    min-width: 0;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+}
+
+.quick-quote-drawer {
+    position: fixed;
+    z-index: 9999;
+    inset: 0;
+    display: flex;
+    width: auto;
+    height: 100vh;
+    height: 100dvh;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(3px);
+}
+
+body.quick-quote-open {
+    overflow: hidden;
+}
+
+.quick-quote-card {
+    width: min(100%, 900px);
+    max-height: calc(100dvh - 48px);
+    border: 1px solid #dbe3ee;
+    border-radius: 16px;
+    box-shadow: 0 28px 80px rgba(2, 6, 23, 0.34);
+}
+
+.quick-quote-header {
+    min-height: 62px;
+    flex: 0 0 auto;
+    padding: 12px 20px;
+}
+
+.quick-quote-header h3 {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 9px;
+    font-size: 1.05rem;
+}
+
+.quick-quote-header h3 > span:nth-of-type(1) {
+    flex: 0 0 auto;
+}
+
+.quick-quote-reference {
+    min-width: 0;
+    overflow: hidden;
+    color: #cbd5e1;
+    font-size: 0.86rem;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.quick-quote-body {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 22px 24px;
+}
+
+.quick-quote-field-grid {
+    column-gap: 18px;
+    row-gap: 16px;
+}
+
+.quick-quote-field label {
+    line-height: 1.35;
+}
+
+.quick-quote-field input {
+    min-height: 44px;
+    border-radius: 8px;
+}
+
+.quick-quote-section-title {
+    margin-top: 24px;
+}
+
+.quick-quote-total {
+    margin: 0;
+    padding: 12px 16px;
+    border-color: #bae6fd;
+    background: #f0f9ff;
+    font-size: 1rem;
+}
+
+.quick-quote-actions {
+    flex: 0 0 auto;
+    padding: 14px 20px 18px;
+    background: #fff;
+    box-shadow: 0 -8px 18px rgba(15, 23, 42, 0.04);
+}
+
+.quick-quote-action-row {
+    gap: 12px;
+}
+
+.quick-quote-actions > button {
+    width: 100%;
+}
+
+@media (max-width: 900px) {
+    .quick-quote-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 600px) {
+    #fullPageDetailsView .booking-details-heading h2 {
+        font-size: 1.1rem;
+    }
+
+    .quick-quote-drawer {
+        align-items: flex-end;
+        padding: 10px;
+    }
+
+    .quick-quote-card {
+        max-height: calc(100dvh - 20px);
+        border-radius: 14px;
+    }
+
+    .quick-quote-header {
+        gap: 8px;
+        padding: 12px 14px;
+    }
+
+    .quick-quote-header h3 {
+        flex-wrap: wrap;
+        gap: 5px 8px;
+        font-size: 0.96rem;
+    }
+
+    .quick-quote-reference {
+        flex-basis: 100%;
+        padding-left: 26px;
+        font-size: 0.78rem;
+    }
+
+    .quick-quote-body {
+        padding: 16px;
+    }
+
+    .quick-quote-actions {
+        padding: 12px 16px 16px;
+    }
 }

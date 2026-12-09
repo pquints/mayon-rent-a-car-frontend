@@ -1736,6 +1736,7 @@ function closeBookingDetails({ confirmDiscard = true } = {}) {
     }
 
     document.getElementById('fullPageDetailsView').style.display = 'none';
+    document.getElementById('systemQuotationView').style.display = 'none';
     document.getElementById('mainDashboardView').style.display = 'block';
     window.requestAnimationFrame(() => {
         window.scrollTo({ top: bookingDetailsReturnScrollY, behavior: 'auto' });
@@ -1752,43 +1753,73 @@ function createQuickQuoteButton(bookingRef) {
     const quoteActions = document.getElementById("bookingQuoteActions");
     if (!quoteActions) return null;
 
-    const quickQuoteButton = document.createElement("button");
-    quickQuoteButton.id = "dynamicQuickQuoteBtn";
-    quickQuoteButton.type = "button";
-    quickQuoteButton.className = "booking-quote-btn";
-    quickQuoteButton.innerHTML = `<i class="fa-solid fa-calculator"></i> Quick Cost Quote`;
+    const dropdown = document.createElement('div');
+    dropdown.className = 'booking-quote-dropdown';
 
-    quickQuoteButton.addEventListener("click", () => {
-        const drawer = document.getElementById("quickQuoteDrawer");
-        if (drawer && drawer.style.display === "block") {
-            drawer.style.display = "none";
-            quickQuoteButton.innerHTML = `<i class="fa-solid fa-calculator"></i> Quick Cost Quote`;
-        } else {
-            openQuickQuote(bookingRef);
-            quickQuoteButton.innerHTML = `<i class="fa-solid fa-eye-slash"></i> Hide Calculator`;
-        }
+    const quickQuoteButton = document.createElement('button');
+    quickQuoteButton.id = 'dynamicQuickQuoteBtn';
+    quickQuoteButton.type = 'button';
+    quickQuoteButton.className = 'booking-quote-btn';
+    quickQuoteButton.setAttribute('aria-haspopup', 'menu');
+    quickQuoteButton.setAttribute('aria-expanded', 'false');
+    quickQuoteButton.innerHTML = '<i class="fa-solid fa-file-invoice-dollar" aria-hidden="true"></i> Quote <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+    quickQuoteButton.addEventListener('click', () => toggleQuoteMenu(quickQuoteButton));
+
+    const menu = document.createElement('div');
+    menu.className = 'booking-quote-menu';
+    menu.setAttribute('role', 'menu');
+
+    const manualOption = document.createElement('button');
+    manualOption.type = 'button';
+    manualOption.className = 'booking-quote-menu-item';
+    manualOption.setAttribute('role', 'menuitem');
+    manualOption.textContent = 'Manual';
+    manualOption.addEventListener('click', () => {
+        closeQuoteMenu();
+        openQuickQuote(currentQuotingRef || bookingRef);
     });
 
-    quoteActions.appendChild(quickQuoteButton);
+    const systemOption = document.createElement('button');
+    systemOption.type = 'button';
+    systemOption.className = 'booking-quote-menu-item';
+    systemOption.setAttribute('role', 'menuitem');
+    systemOption.textContent = 'In-System';
+    systemOption.addEventListener('click', () => {
+        closeQuoteMenu();
+        openSystemQuotation(currentQuotingRef || bookingRef);
+    });
+
+    menu.append(manualOption, systemOption);
+    dropdown.append(quickQuoteButton, menu);
+    quoteActions.replaceChildren(dropdown);
     quoteActions.hidden = false;
     return quickQuoteButton;
 }
 
+function toggleQuoteMenu(button) {
+    const menu = button?.parentElement?.querySelector('.booking-quote-menu');
+    if (!menu) return;
+    const isOpen = menu.classList.toggle('is-open');
+    button.setAttribute('aria-expanded', String(isOpen));
+}
+
+function closeQuoteMenu() {
+    document.querySelectorAll('.booking-quote-menu.is-open').forEach(menu => {
+        menu.classList.remove('is-open');
+        menu.closest('.booking-quote-dropdown')?.querySelector('.booking-quote-btn')?.setAttribute('aria-expanded', 'false');
+    });
+}
+
 function updateQuickQuoteButtonVisibility(status) {
     let quickQuoteButton = document.getElementById("dynamicQuickQuoteBtn");
-    const drawer = document.getElementById("quickQuoteDrawer");
     const quoteActions = document.getElementById("bookingQuoteActions");
     const isOpenBooking = String(status || "").trim().toLowerCase() === "open";
 
     if (isOpenBooking && !quickQuoteButton) {
         quickQuoteButton = createQuickQuoteButton(currentQuotingRef);
     }
-    if (quickQuoteButton) quickQuoteButton.hidden = !isOpenBooking;
     if (quoteActions) quoteActions.hidden = !isOpenBooking;
-    if (!isOpenBooking && drawer) drawer.style.display = "none";
-    if (!isOpenBooking && quickQuoteButton) {
-        quickQuoteButton.innerHTML = `<i class="fa-solid fa-calculator"></i> Quick Cost Quote`;
-    }
+    if (!isOpenBooking) closeQuoteMenu();
 }
 
 async function loadBookingLocationOptions() {
@@ -1921,6 +1952,9 @@ async function populateBookingAssignedVehicleOptions(selectedVehicleId, requeste
             `${vehicle.make || ''} ${vehicle.model || ''} · ${vehicle.plate || ''} · ${vehicle.status || 'Available'}`,
             vehicle.id
         );
+        option.dataset.make = vehicle.make || '';
+        option.dataset.model = vehicle.model || '';
+        option.dataset.vehicleType = vehicle.type || '';
         select.add(option);
     });
     select.value = selectedVehicleId || '';
@@ -2043,6 +2077,13 @@ async function openFullPageDetails(booking, sourceButton = null) {
     document.getElementById("fpReturnFlightNumber").value = booking.return_flight_number && booking.return_flight_number !== "—" ? booking.return_flight_number : "";
 
     document.getElementById("fpDetails").value = booking.itinerary || "";
+    document.getElementById('systemQuotationView').style.display = 'none';
+    const quoteDrawer = document.getElementById('quickQuoteDrawer');
+    if (quoteDrawer) {
+        quoteDrawer.style.display = 'none';
+        quoteDrawer.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('quick-quote-open');
     const proofSection = document.getElementById('bookingPaymentProofs');
     const proofList = document.getElementById('bookingPaymentProofList');
     if (proofSection && proofList) {
@@ -2057,16 +2098,6 @@ async function openFullPageDetails(booking, sourceButton = null) {
             button.addEventListener('click', () => openBookingPaymentProof(booking.ref, proof.filename));
             proofList.appendChild(button);
         });
-    }
-
-    const drawer = document.getElementById("quickQuoteDrawer");
-    if (drawer) {
-        drawer.style.display = "none"; 
-        drawer.style.position = "static";
-        drawer.style.gridColumn = "1 / -1"; 
-
-        const quoteActions = document.getElementById("bookingQuoteActions");
-        if (quoteActions) quoteActions.insertAdjacentElement("afterend", drawer);
     }
 
     const oldBtn = document.getElementById("dynamicQuickQuoteBtn");
@@ -2522,9 +2553,10 @@ function handleRentalTypeChange() {
     
     // Recalculate with the new rental type
     calculateTotalQuote();
+    refreshSelfDriveQuoteFromBooking();
 }
 
-function openQuickQuote(refNum) {
+async function openQuickQuote(refNum) {
     const booking = currentBookingsList.find(b => b.ref === refNum);
     if (!booking) return alert("Booking reference data could not be found.");
 
@@ -2534,7 +2566,9 @@ function openQuickQuote(refNum) {
     document.getElementById("qqRefLabel").innerText = refNum;
     
     const drawer = document.getElementById("quickQuoteDrawer");
-    drawer.style.display = "block"; 
+    drawer.style.display = "flex";
+    drawer.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('quick-quote-open');
 
     if (currentQuotingType === "with-driver" || currentQuotingType === "with driver") {
         document.getElementById("qqWithDriverSection").style.display = "grid";
@@ -2542,6 +2576,32 @@ function openQuickQuote(refNum) {
     } else {
         document.getElementById("qqWithDriverSection").style.display = "none";
         document.getElementById("qqSelfDriveSection").style.display = "grid";
+        try {
+            const { response, data } = await requestWithFallback('/rates', {
+                headers: getAuthHeaders()
+            });
+            if (!response.ok) {
+                throw new Error(data.error || `Unable to load rates: ${response.status}`);
+            }
+            _currentRates = data.rates || {};
+            _currentRates.airportTransfers = Array.isArray(_currentRates.airportTransfers) ? _currentRates.airportTransfers : [];
+            _currentRates.inboundOutbound = Array.isArray(_currentRates.inboundOutbound) ? _currentRates.inboundOutbound : [];
+            _currentRates.withDriver = Array.isArray(_currentRates.withDriver) ? _currentRates.withDriver : [];
+            _currentRates.selfDrive = Array.isArray(_currentRates.selfDrive) ? _currentRates.selfDrive : [];
+            _currentRates.selfDriveDelivery = Array.isArray(_currentRates.selfDriveDelivery) ? _currentRates.selfDriveDelivery : [];
+            _currentRates.selfDriveReturn = Array.isArray(_currentRates.selfDriveReturn) ? _currentRates.selfDriveReturn : [];
+            _currentRates.addOns = Array.isArray(_currentRates.addOns) ? _currentRates.addOns : [];
+            _currentRates.selfDriveDiscountRules = Array.isArray(_currentRates.selfDriveDiscountRules)
+                ? _currentRates.selfDriveDiscountRules
+                : [];
+            _currentRates.overtimeRates = normalizeOvertimeRateConfigs(_currentRates);
+            normalizeSelfDriveTierRates(_currentRates);
+            syncSelfDriveOvertimeRates(_currentRates);
+            applySelfDriveRatesToQuote();
+        } catch (error) {
+            console.error('Unable to load self-drive quote rates:', error);
+            showNotificationToast(error.message || 'Could not load self-drive rates. Calculator values remain editable.', 'error');
+        }
     }
 
     calculateTotalQuote();
@@ -2549,6 +2609,561 @@ function openQuickQuote(refNum) {
     setTimeout(() => {
         drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 50);
+}
+
+function getSelfDriveDurationFromBooking() {
+    const pickupDate = document.getElementById('fpPickDate')?.value;
+    const pickupTime = document.getElementById('fpPickTime')?.value || '00:00';
+    const returnDate = document.getElementById('fpReturnDate')?.value;
+    const returnTime = document.getElementById('fpReturnTime')?.value || '00:00';
+    if (!pickupDate || !returnDate) return { days: 1, overtimeHours: 0 };
+
+    const pickup = new Date(`${pickupDate}T${pickupTime}`);
+    const returns = new Date(`${returnDate}T${returnTime}`);
+    const durationHours = (returns.getTime() - pickup.getTime()) / (60 * 60 * 1000);
+    if (!Number.isFinite(durationHours) || durationHours <= 0) return { days: 1, overtimeHours: 0 };
+
+    const wholeDays = Math.floor(durationHours / 24);
+    const overtimeHours = wholeDays > 0
+        ? Math.round((durationHours - wholeDays * 24) * 100) / 100
+        : 0;
+    return { days: Math.max(1, wholeDays), overtimeHours };
+}
+
+function getSelfDriveRateForBooking() {
+    const selfDriveRates = Array.isArray(_currentRates?.selfDrive) ? _currentRates.selfDrive : [];
+    const selectedVehicleType = String(document.getElementById('fpVehicleType')?.value || '').trim();
+    const assignedSelect = document.getElementById('fpAssignedVehicle');
+    const assignedOption = assignedSelect?.selectedOptions?.[0];
+    const assignedType = String(assignedOption?.dataset.vehicleType || '').trim();
+    const requestedType = assignedType || selectedVehicleType;
+    return getSystemQuoteVehicleRate({
+        vehicleType: requestedType,
+        bookingArea: document.getElementById('fpArea')?.value || ''
+    }, { selfDrive: selfDriveRates }, getSelfDriveDurationFromBooking().days);
+}
+
+function getSelfDriveFee(group, location) {
+    const normalizedLocation = String(location || '').trim();
+    if (!normalizedLocation) return 0;
+    const rows = Array.isArray(_currentRates?.[group]) ? _currentRates[group] : [];
+    const match = rows.find(row => String(row.location || '').trim() === normalizedLocation);
+    return Number(match?.rate) || 0;
+}
+
+function getSelfDriveDiscountAmount(days, dailyRate) {
+    const rules = Array.isArray(_currentRates?.selfDriveDiscountRules) ? _currentRates.selfDriveDiscountRules : [];
+    const rule = rules.find(item => {
+        const minDays = Number(item.minDays);
+        const maxDays = item.maxDays === null || item.maxDays === '' || item.maxDays === undefined
+            ? Infinity
+            : Number(item.maxDays);
+        return Number.isFinite(minDays) && days >= minDays && days <= maxDays;
+    });
+    if (!rule) return 0;
+
+    const value = Number(rule.value) || 0;
+    const baseTotal = Math.max(0, dailyRate * days);
+    const discount = rule.discountType === 'fixed' ? value : baseTotal * value / 100;
+    return Math.round(Math.min(baseTotal, Math.max(0, discount)) * 100) / 100;
+}
+
+function updateSelfDriveDiscountFromDays() {
+    const days = Number(document.getElementById('qqSelfDays')?.value) || 1;
+    const dailyRate = Number(document.getElementById('qqSelfUnitBase')?.value) || 0;
+    const discount = document.getElementById('qqSelfDiscount');
+    if (discount) discount.value = getSelfDriveDiscountAmount(days, dailyRate);
+    calculateTotalQuote();
+}
+
+function applySelfDriveRatesToQuote() {
+    const duration = getSelfDriveDurationFromBooking();
+    const vehicleRate = getSelfDriveRateForBooking();
+    const unitBase = document.getElementById('qqSelfUnitBase');
+    const overtime = document.getElementById('qqSelfOvertime');
+    const days = document.getElementById('qqSelfDays');
+    const overtimeHours = document.getElementById('qqSelfOtHours');
+    const delivery = document.getElementById('qqSelfDelivery');
+    const returnFee = document.getElementById('qqSelfReturn');
+    const discount = document.getElementById('qqSelfDiscount');
+    if (unitBase) unitBase.value = Number(vehicleRate?.dailyRate) || 0;
+    if (overtime) overtime.value = Number(vehicleRate?.overtimeRate) || 0;
+    if (days) days.value = duration.days;
+    if (overtimeHours) overtimeHours.value = duration.overtimeHours;
+    if (delivery) delivery.value = getSelfDriveFee('selfDriveDelivery', getBookingLocationValue('pickup'));
+    if (returnFee) returnFee.value = getSelfDriveFee('selfDriveReturn', getBookingLocationValue('return'));
+    if (discount) discount.value = getSelfDriveDiscountAmount(duration.days, Number(unitBase?.value) || 0);
+    calculateTotalQuote();
+}
+
+function refreshSelfDriveQuoteFromBooking() {
+    const drawer = document.getElementById('quickQuoteDrawer');
+    if (!drawer || drawer.style.display === 'none' || document.getElementById('fpRentalType')?.value === 'with-driver') return;
+    if (!_currentRates) return;
+
+    const duration = getSelfDriveDurationFromBooking();
+    const days = document.getElementById('qqSelfDays');
+    const overtimeHours = document.getElementById('qqSelfOtHours');
+    const delivery = document.getElementById('qqSelfDelivery');
+    const returnFee = document.getElementById('qqSelfReturn');
+    const discount = document.getElementById('qqSelfDiscount');
+    const unitBase = document.getElementById('qqSelfUnitBase');
+    const overtime = document.getElementById('qqSelfOvertime');
+    const vehicleRate = getSelfDriveRateForBooking();
+    if (days) days.value = duration.days;
+    if (overtimeHours) overtimeHours.value = duration.overtimeHours;
+    if (delivery) delivery.value = getSelfDriveFee('selfDriveDelivery', getBookingLocationValue('pickup'));
+    if (returnFee) returnFee.value = getSelfDriveFee('selfDriveReturn', getBookingLocationValue('return'));
+    if (unitBase) unitBase.value = Number(vehicleRate?.dailyRate) || 0;
+    if (overtime) overtime.value = Number(vehicleRate?.overtimeRate) || 0;
+    if (discount) discount.value = getSelfDriveDiscountAmount(duration.days, Number(unitBase?.value) || 0);
+    calculateTotalQuote();
+}
+
+let _systemQuoteContext = null;
+
+function getSystemQuoteBookingDateTime(booking, dateField, timeField) {
+    const date = String(booking?.[dateField] || '').trim();
+    const time = String(booking?.[timeField] || '').trim();
+    if (!date || date === '—') return '';
+    return `${date}T${time && time !== '—' ? time : '00:00'}`;
+}
+
+function getSystemQuoteVehicleType(booking) {
+    const assignedType = document.getElementById('fpAssignedVehicle')?.selectedOptions?.[0]?.dataset.vehicleType;
+    return String(assignedType || booking?.vehicleType || 'Sedan').trim();
+}
+
+function getSystemQuoteBookingArea(booking) {
+    return String(
+        booking?.bookingArea ||
+        booking?.area ||
+        booking?.region ||
+        document.getElementById('fpArea')?.value ||
+        ''
+    ).trim();
+}
+
+function getSystemQuoteVehicleRate(booking, rates, days) {
+    const selfDrive = Array.isArray(rates.selfDrive) ? rates.selfDrive : [];
+    const vehicleType = normalizeRouteCompareText(getSystemQuoteVehicleType(booking));
+    const durationTier = getSelfDriveDurationTierForDays(days);
+    if (!durationTier) return null;
+
+    const matchingRows = selfDrive.filter(row =>
+        normalizeRouteCompareText(row.type || row.vehicleType) === vehicleType &&
+        getSelfDriveDurationTier(row)?.id === durationTier.id
+    );
+    const bookingArea = normalizeRouteCompareText(getSystemQuoteBookingArea(booking));
+    return matchingRows.find(row => normalizeRouteCompareText(row.area || row.region) === bookingArea) ||
+        matchingRows.find(row => normalizeRouteCompareText(row.area || row.region || 'All Areas') === 'allareas') ||
+        null;
+}
+
+function getSystemQuoteRateByType(rates, vehicleType) {
+    const normalizedType = String(vehicleType || '').trim().toLowerCase();
+    return (rates.overtimeRates || []).find(rate =>
+        String(rate.vehicleType || '').trim().toLowerCase() === normalizedType
+    ) || { hourlyRate: 0, fullDayAfterHours: null };
+}
+
+function getSystemQuoteDurationForValues(startValue, endValue) {
+    if (!startValue || !endValue) return { valid: false, error: 'Booking start and end date/time are required.' };
+
+    const start = new Date(startValue);
+    const end = new Date(endValue);
+    const totalHours = (end.getTime() - start.getTime()) / (60 * 60 * 1000);
+    if (!Number.isFinite(totalHours) || totalHours <= 0) {
+        return { valid: false, error: 'Return date and time must be after pick-up.' };
+    }
+
+    const fullDays = Math.floor(totalHours / 24);
+    const days = Math.max(1, fullDays);
+    const overtimeHours = fullDays > 0
+        ? Math.round((totalHours - fullDays * 24) * 100) / 100
+        : 0;
+    return {
+        valid: true,
+        totalHours,
+        durationDays: totalHours / 24,
+        days,
+        overtimeHours
+    };
+}
+
+function getSystemQuoteDuration() {
+    return getSystemQuoteDurationForValues(
+        document.getElementById('sqStartDateTime')?.value || '',
+        document.getElementById('sqEndDateTime')?.value || ''
+    );
+}
+
+function getBookingAddOnSelections(booking) {
+    const raw = booking?.addOns ?? booking?.addons ?? booking?.selectedAddOns ?? [];
+    const entries = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    const selected = new Set();
+    entries.forEach(item => {
+        const value = typeof item === 'string'
+            ? item
+            : item?.id || item?.label || item?.name || '';
+        if (value) selected.add(String(value).trim().toLowerCase());
+    });
+    if (booking?.childSeat === true || Number(booking?.childSeat) > 0) selected.add('child seat');
+    return selected;
+}
+
+function renderSystemQuoteAddOns(addOns, booking) {
+    const container = document.getElementById('sqAddOnsList');
+    if (!container) return;
+    container.replaceChildren();
+    if (!addOns.length) {
+        const empty = document.createElement('p');
+        empty.className = 'system-quote-note';
+        empty.textContent = 'No add-ons are configured in Rates.';
+        container.appendChild(empty);
+        return;
+    }
+
+    const selected = getBookingAddOnSelections(booking);
+    addOns.forEach(addOn => {
+        const label = document.createElement('label');
+        label.className = 'system-quote-addon';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = addOn.id || addOn.label;
+        checkbox.checked = selected.has(String(addOn.id || '').toLowerCase()) ||
+            selected.has(String(addOn.label || '').toLowerCase());
+        checkbox.addEventListener('change', () => recalculateSystemQuote());
+        const name = document.createElement('span');
+        name.textContent = addOn.label || 'Add-on';
+        const price = document.createElement('strong');
+        price.textContent = formatMoney(Number(addOn.rate) || 0);
+        label.append(checkbox, name, price);
+        container.appendChild(label);
+    });
+}
+
+async function openSystemQuotation(refNum) {
+    const booking = currentBookingsList.find(item => item.ref === refNum);
+    if (!booking) {
+        showNotificationToast('Booking reference data could not be found.', 'error');
+        return;
+    }
+    if (!String(booking.rentalType || '').toLowerCase().replace(/[\s_-]/g, '').includes('selfdrive')) {
+        showNotificationToast('In-System quotation is available for Self-Drive bookings. Use Manual for this booking.', 'warning');
+        return;
+    }
+
+    try {
+        const { response, data } = await requestWithFallback('/rates', { headers: getAuthHeaders() });
+        if (!response.ok) throw new Error(data.error || `Unable to load rates: ${response.status}`);
+        const rates = data.rates || {};
+        rates.selfDrive = Array.isArray(rates.selfDrive) ? rates.selfDrive : [];
+        rates.selfDriveDelivery = Array.isArray(rates.selfDriveDelivery) ? rates.selfDriveDelivery : [];
+        rates.selfDriveReturn = Array.isArray(rates.selfDriveReturn) ? rates.selfDriveReturn : [];
+        rates.selfDriveDiscountRules = Array.isArray(rates.selfDriveDiscountRules) ? rates.selfDriveDiscountRules : [];
+        rates.overtimeRates = normalizeOvertimeRateConfigs(rates);
+        normalizeSelfDriveTierRates(rates);
+        rates.addOns = Array.isArray(rates.addOns) ? rates.addOns : [];
+
+        const vehicleType = getSystemQuoteVehicleType(booking);
+        const startDateTime = getSystemQuoteBookingDateTime(booking, 'pickup_date', 'pickup_time');
+        const endDateTime = getSystemQuoteBookingDateTime(booking, 'return_date', 'return_time');
+        const duration = getSystemQuoteDurationForValues(startDateTime, endDateTime);
+        if (!duration.valid) throw new Error(duration.error);
+        const vehicleRate = getSystemQuoteVehicleRate(booking, rates, duration.days);
+        const durationTier = getSelfDriveDurationTierForDays(duration.days);
+        if (!vehicleRate) {
+            const area = getSystemQuoteBookingArea(booking);
+            throw new Error(`No Self-Drive rate is configured for ${vehicleType}, ${durationTier?.label || 'this duration tier'}${area ? ` in ${area}` : ''}. Add a matching area rate or an All Areas rate.`);
+        }
+
+        const overtimeSettings = getSystemQuoteRateByType(rates, vehicleType);
+        const overtimeRate = {
+            ...overtimeSettings,
+            hourlyRate: Number(vehicleRate.overtimeRate) || 0
+        };
+        const pickup = String(booking.pickup_address || '').trim();
+        const returnLocation = String(booking.return_address || '').trim();
+        const delivery = rates.selfDriveDelivery.find(row => String(row.location || '').trim() === pickup);
+        const returnFee = rates.selfDriveReturn.find(row => String(row.location || '').trim() === returnLocation);
+
+        _systemQuoteContext = { booking, rates, vehicleRate, overtimeRate, vehicleType };
+        currentQuotingRef = booking.ref;
+        document.getElementById('systemQuoteBookingRef').textContent = booking.ref;
+        document.getElementById('sqVehicleType').value = vehicleType;
+        document.getElementById('sqStartDateTime').value = startDateTime;
+        document.getElementById('sqEndDateTime').value = endDateTime;
+        document.getElementById('sqSystemBaseRate').value = Number(vehicleRate.dailyRate) || 0;
+        document.getElementById('sqSystemOvertimeRate').value = Number(overtimeRate.hourlyRate) || 0;
+        document.getElementById('sqCustomBaseRate').value = Number(vehicleRate.dailyRate) || 0;
+        document.getElementById('sqCustomOvertimeRate').value = Number(overtimeRate.hourlyRate) || 0;
+        document.getElementById('sqUseCustomRate').checked = false;
+        document.getElementById('sqCustomDiscountEnabled').checked = false;
+        document.getElementById('sqCustomDiscount').value = '';
+        document.getElementById('sqDeliveryFee').value = Number(delivery?.rate) || 0;
+        document.getElementById('sqReturnFee').value = Number(returnFee?.rate) || 0;
+        document.getElementById('sqSecurityDeposit').value = '5000';
+        document.getElementById('sqRatesNotice').textContent =
+            overtimeRate.fullDayAfterHours
+                ? `Overtime converts to one full rental day at ${overtimeRate.fullDayAfterHours} excess hours.`
+                : 'No overtime-to-full-day conversion is configured for this vehicle type.';
+        document.getElementById('sqQuoteError').hidden = true;
+        renderSystemQuoteAddOns(rates.addOns, booking);
+        toggleSystemQuoteOverride('rate');
+        toggleSystemQuoteOverride('discount');
+
+        document.getElementById('mainDashboardView').style.display = 'none';
+        document.getElementById('fullPageDetailsView').style.display = 'none';
+        const manualQuoteDrawer = document.getElementById('quickQuoteDrawer');
+        manualQuoteDrawer.style.display = 'none';
+        manualQuoteDrawer.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('quick-quote-open');
+        document.getElementById('systemQuotationView').style.display = 'block';
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        recalculateSystemQuote();
+    } catch (error) {
+        console.error('Unable to open system quotation:', error);
+        showNotificationToast(error.message || 'Could not open the system quotation.', 'error');
+    }
+}
+
+function toggleSystemQuoteOverride(type) {
+    if (type === 'rate') {
+        const enabled = document.getElementById('sqUseCustomRate')?.checked === true;
+        ['sqCustomBaseRate', 'sqCustomOvertimeRate'].forEach(id => {
+            const input = document.getElementById(id);
+            if (input) input.disabled = !enabled;
+        });
+    } else if (type === 'discount') {
+        const enabled = document.getElementById('sqCustomDiscountEnabled')?.checked === true;
+        const input = document.getElementById('sqCustomDiscount');
+        if (input) input.disabled = !enabled;
+    }
+    recalculateSystemQuote();
+}
+
+function recalculateSystemQuote(showValidation = false) {
+    if (!_systemQuoteContext) return false;
+    const duration = getSystemQuoteDuration();
+    const errorElement = document.getElementById('sqQuoteError');
+    if (!duration.valid) {
+        errorElement.textContent = duration.error;
+        errorElement.hidden = false;
+        if (showValidation) showNotificationToast(duration.error, 'error');
+        return false;
+    }
+
+    const vehicleRate = getSystemQuoteVehicleRate(
+        _systemQuoteContext.booking,
+        _systemQuoteContext.rates,
+        duration.days
+    );
+    if (!vehicleRate) {
+        const tier = getSelfDriveDurationTierForDays(duration.days);
+        const area = getSystemQuoteBookingArea(_systemQuoteContext.booking);
+        const message = `No Self-Drive rate is configured for ${_systemQuoteContext.vehicleType}, ${tier?.label || 'this duration tier'}${area ? ` in ${area}` : ''}. Add a matching area rate or an All Areas rate.`;
+        errorElement.textContent = message;
+        errorElement.hidden = false;
+        if (showValidation) showNotificationToast(message, 'error');
+        return false;
+    }
+
+    _systemQuoteContext.vehicleRate = vehicleRate;
+    _systemQuoteContext.overtimeRate.hourlyRate = Number(vehicleRate.overtimeRate) || 0;
+    document.getElementById('sqSystemBaseRate').value = Number(vehicleRate.dailyRate) || 0;
+    document.getElementById('sqSystemOvertimeRate').value = Number(vehicleRate.overtimeRate) || 0;
+
+    const useCustomRate = document.getElementById('sqUseCustomRate').checked;
+    const dailyRate = Math.max(0, Number(document.getElementById(useCustomRate ? 'sqCustomBaseRate' : 'sqSystemBaseRate').value) || 0);
+    const hourlyRate = Math.max(0, Number(document.getElementById(useCustomRate ? 'sqCustomOvertimeRate' : 'sqSystemOvertimeRate').value) || 0);
+    const overtimeRule = _systemQuoteContext.overtimeRate;
+    const conversionHours = Number(overtimeRule.fullDayAfterHours) || 0;
+    const convertedToFullDay = duration.overtimeHours > 0 && conversionHours > 0 && duration.overtimeHours >= conversionHours;
+    const rentalRate = dailyRate * duration.days;
+    const overtimeTotal = convertedToFullDay ? dailyRate : hourlyRate * duration.overtimeHours;
+    const addOns = Array.from(document.querySelectorAll('#sqAddOnsList input[type="checkbox"]:checked'))
+        .map(input => _systemQuoteContext.rates.addOns.find(addOn => String(addOn.id || addOn.label) === input.value))
+        .filter(Boolean)
+        .map(addOn => ({ id: addOn.id || '', label: addOn.label || 'Add-on', rate: Number(addOn.rate) || 0 }));
+    const addOnsTotal = addOns.reduce((total, addOn) => total + addOn.rate, 0);
+    const deliveryFee = Math.max(0, Number(document.getElementById('sqDeliveryFee').value) || 0);
+    const returnFee = Math.max(0, Number(document.getElementById('sqReturnFee').value) || 0);
+    const totalAmount = rentalRate + overtimeTotal + addOnsTotal + deliveryFee + returnFee;
+    const customDiscountEnabled = document.getElementById('sqCustomDiscountEnabled').checked;
+    const discountAmount = Math.min(
+        rentalRate,
+        customDiscountEnabled
+            ? Math.max(0, Number(document.getElementById('sqCustomDiscount').value) || 0)
+            : 0
+    );
+    if (!customDiscountEnabled) document.getElementById('sqCustomDiscount').value = '';
+    const totalDue = Math.max(0, totalAmount - discountAmount);
+    const deposit = Math.max(0, Number(document.getElementById('sqSecurityDeposit').value) || 0);
+    const money = value => formatMoney(value);
+
+    document.getElementById('sqComputedDuration').textContent = `${duration.durationDays.toFixed(2)} days`;
+    document.getElementById('sqDurationBreakdown').textContent =
+        `${duration.days} ${duration.days === 1 ? 'day' : 'days'}${duration.overtimeHours ? ` + ${duration.overtimeHours} hrs OT` : ''}`;
+    const durationTier = getSelfDriveDurationTierForDays(duration.days);
+    const rateArea = String(vehicleRate.area || vehicleRate.region || 'All Areas').trim();
+    document.getElementById('sqAppliedRate').textContent =
+        `Applied rate: ${_systemQuoteContext.vehicleType} · ${durationTier?.label || 'tier'} · ${rateArea}`;
+    document.getElementById('sqRentalRateTotal').textContent = money(rentalRate);
+    document.getElementById('sqOvertimeTotal').textContent = convertedToFullDay
+        ? `${money(overtimeTotal)} (full-day conversion)`
+        : money(overtimeTotal);
+    document.getElementById('sqAddOnsTotal').textContent = money(addOnsTotal);
+    document.getElementById('sqLocationFeesTotal').textContent = money(deliveryFee + returnFee);
+    document.getElementById('sqTotalAmount').textContent = money(totalAmount);
+    document.getElementById('sqLessDiscount').textContent = `−${money(discountAmount)}`;
+    document.getElementById('sqTotalDue').textContent = money(totalDue);
+    document.getElementById('sqDepositSummary').textContent = money(deposit);
+    document.getElementById('sqQuotedAmount').value = totalDue.toFixed(2);
+    errorElement.hidden = true;
+
+    _systemQuoteContext.calculation = {
+        duration,
+        dailyRate,
+        hourlyRate,
+        convertedToFullDay,
+        conversionHours,
+        rentalRate,
+        overtimeTotal,
+        addOns,
+        addOnsTotal,
+        deliveryFee,
+        returnFee,
+        totalAmount,
+        discountAmount,
+        totalDue,
+        deposit
+    };
+    return true;
+}
+
+function getSystemQuotePdfBreakdown(calculation) {
+    return {
+        unitBase: calculation.dailyRate,
+        days: calculation.duration.days,
+        overtime: calculation.hourlyRate,
+        selfOtHours: calculation.duration.overtimeHours,
+        overtimeFee: calculation.overtimeTotal,
+        overtimeConvertedToFullDay: calculation.convertedToFullDay,
+        delivery: calculation.deliveryFee,
+        return: calculation.returnFee,
+        discount: calculation.discountAmount,
+        childSeat: 0,
+        addOns: calculation.addOns,
+        addOnsTotal: calculation.addOnsTotal,
+        securityDeposit: calculation.deposit
+    };
+}
+
+function cancelSystemQuotation() {
+    document.getElementById('systemQuotationView').style.display = 'none';
+    document.getElementById('fullPageDetailsView').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    document.getElementById('dynamicQuickQuoteBtn')?.focus({ preventScroll: true });
+}
+
+async function submitSystemQuotation() {
+    if (!ensureAuth()) return;
+    if (!recalculateSystemQuote(true)) return;
+    if (!currentQuotingRef || !_systemQuoteContext) {
+        showNotificationToast('No booking reference found.', 'error');
+        return;
+    }
+
+    const { booking, vehicleType, vehicleRate, calculation } = _systemQuoteContext;
+    const startValue = document.getElementById('sqStartDateTime').value;
+    const endValue = document.getElementById('sqEndDateTime').value;
+    const start = startValue.split('T');
+    const end = endValue.split('T');
+    const breakdownDetails = getSystemQuotePdfBreakdown(calculation);
+    const systemQuotation = {
+        version: 1,
+        rentalType: 'self-drive',
+        vehicleType,
+        durationTier: getSelfDriveDurationTier(vehicleRate)?.label || '',
+        rateArea: vehicleRate.area || vehicleRate.region || SELF_DRIVE_DEFAULT_AREA,
+        startDateTime: startValue,
+        endDateTime: endValue,
+        durationDays: calculation.duration.durationDays,
+        billableDays: calculation.duration.days,
+        overtimeHours: calculation.duration.overtimeHours,
+        overtimeConvertedToFullDay: calculation.convertedToFullDay,
+        overtimeConversionThresholdHours: calculation.conversionHours || null,
+        systemDailyRate: Number(document.getElementById('sqSystemBaseRate').value) || 0,
+        systemOvertimeRate: Number(document.getElementById('sqSystemOvertimeRate').value) || 0,
+        usedCustomRate: document.getElementById('sqUseCustomRate').checked,
+        usedCustomDiscount: document.getElementById('sqCustomDiscountEnabled').checked,
+        deliveryFee: calculation.deliveryFee,
+        returnFee: calculation.returnFee,
+        addOns: calculation.addOns,
+        addOnsTotal: calculation.addOnsTotal,
+        discount: calculation.discountAmount,
+        totalAmount: calculation.totalAmount,
+        totalAmountDue: calculation.totalDue,
+        securityDeposit: calculation.deposit,
+        vatApplied: false
+    };
+    const quoteData = {
+        rentalType: 'self-drive',
+        quantity: 1,
+        vehicleType,
+        serviceOption: 'Self-Drive',
+        pickDate: start[0],
+        pickTime: start[1] || '',
+        returnDate: end[0],
+        returnTime: end[1] || '',
+        pickupAddress: booking.pickup_address || '—',
+        returnAddress: booking.return_address || '—',
+        pickupLocationAddress: booking.pickup_location_address || '',
+        returnLocationAddress: booking.return_location_address || '',
+        pickupFlightNumber: booking.pickup_flight_number || '',
+        returnFlightNumber: booking.return_flight_number || '',
+        itinerary: booking.itinerary || '',
+        breakdownDetails,
+        inclusionsList: [],
+        exclusionsList: [],
+        systemQuotation
+    };
+
+    try {
+        const response = await fetch(`${API_URL}/quotes`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({
+                bookingRef: currentQuotingRef,
+                totalAmount: formatMoney(calculation.totalDue),
+                rentalType: 'self-drive',
+                quoteData
+            })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Unable to save the system quotation.');
+        }
+
+        const quote = result.quote || {};
+        document.getElementById('fpStatus').value = 'Quoted';
+        document.getElementById('savedQuoteAmount').textContent = quote.totalAmount || formatMoney(calculation.totalDue);
+        document.getElementById('savedQuoteDate').textContent = new Date(quote.savedAt || Date.now()).toLocaleString();
+        document.getElementById('savedQuoteSection').style.display = 'block';
+        _systemQuoteContext.booking.status = 'Quoted';
+        await fetchStatusCounts();
+        await fetchBookings();
+        updateQuickQuoteButtonVisibility('Quoted');
+        cancelSystemQuotation();
+        showNotificationToast('System quotation saved and booking status updated to Quoted.');
+    } catch (error) {
+        console.error('Unable to submit system quotation:', error);
+        const errorElement = document.getElementById('sqQuoteError');
+        errorElement.textContent = error.message || 'Unable to save the system quotation.';
+        errorElement.hidden = false;
+        showNotificationToast(errorElement.textContent, 'error');
+    }
 }
 
 // ========================================================
@@ -2633,9 +3248,13 @@ if (!document.getElementById("toastAnimationStyles")) {
 
 function closeQuoteDrawer() {
     const drawer = document.getElementById("quickQuoteDrawer");
-    if (drawer) drawer.style.display = "none";
+    if (drawer) {
+        drawer.style.display = "none";
+        drawer.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('quick-quote-open');
     const qqBtn = document.getElementById("dynamicQuickQuoteBtn");
-    if (qqBtn) qqBtn.innerHTML = `<i class="fa-solid fa-calculator"></i> Quick Cost Quote`;
+    qqBtn?.focus({ preventScroll: true });
 }
 
 
@@ -2681,9 +3300,10 @@ function calculateTotalQuote() {
 
         const sDel = parseFloat(document.getElementById("qqSelfDelivery").value) || 0;
         const sRet = parseFloat(document.getElementById("qqSelfReturn").value) || 0;
+        const sDiscount = Math.min(selfBaseTotal, Math.max(0, parseFloat(document.getElementById("qqSelfDiscount").value) || 0));
         const sChild = parseFloat(document.getElementById("qqSelfChildSeat").value) || 0;
 
-        subtotal = selfBaseTotal + selfOvertimeTotal + sDel + sRet + sChild;
+        subtotal = selfBaseTotal + selfOvertimeTotal + sDel + sRet + sChild - sDiscount;
     }
 
     const qty = parseInt(document.getElementById("qqQuantity").value) || 1;
@@ -2747,6 +3367,11 @@ function collectCompleteQuoteData() {
             selfOtHours: parseFloat(document.getElementById("qqSelfOtHours").value) || 0,
             delivery: parseFloat(document.getElementById("qqSelfDelivery").value) || 0,
             return: parseFloat(document.getElementById("qqSelfReturn").value) || 0,
+            discount: Math.min(
+                (parseFloat(document.getElementById("qqSelfUnitBase").value) || 0) *
+                    (parseFloat(document.getElementById("qqSelfDays").value) || 1),
+                Math.max(0, parseFloat(document.getElementById("qqSelfDiscount").value) || 0)
+            ),
             childSeat: parseFloat(document.getElementById("qqSelfChildSeat").value) || 0
         };
     }
@@ -3070,6 +3695,7 @@ async function executeQuoteAction(actionType) {
             
             // First, try to fetch saved quote data from server
             let savedQuoteData = null;
+            let savedQuoteTotalAmount = '';
             try {
                 const quoteResponse = await fetch(`${API_URL}/quotes/${refNum}`, {
                     method: 'GET',
@@ -3079,11 +3705,23 @@ async function executeQuoteAction(actionType) {
                     const quoteResult = await quoteResponse.json();
                     if (quoteResult.success && quoteResult.quote && quoteResult.quote.quoteData) {
                         savedQuoteData = quoteResult.quote.quoteData;
+                        savedQuoteTotalAmount = quoteResult.quote.totalAmount || '';
                         if (DEBUG) console.log("Loaded saved quote data from server:", savedQuoteData);
                     }
                 }
             } catch (fetchError) {
                 console.warn("Could not fetch saved quote data:", fetchError);
+            }
+
+            if (document.getElementById('systemQuotationView')?.style.display === 'block' && _systemQuoteContext) {
+                if (!recalculateSystemQuote(true)) return;
+                savedQuoteData = {
+                    ...(savedQuoteData || {}),
+                    breakdownDetails: getSystemQuotePdfBreakdown(_systemQuoteContext.calculation),
+                    inclusionsList: [],
+                    exclusionsList: []
+                };
+                savedQuoteTotalAmount = formatMoney(_systemQuoteContext.calculation.totalDue);
             }
             
             const clientName = document.getElementById("fpName")?.value || "—";
@@ -3129,9 +3767,10 @@ async function executeQuoteAction(actionType) {
             const totalAmount = document.getElementById("lblTotal")?.innerText || "₱0.00";
             const savedQuoteAmount = document.getElementById("savedQuoteAmount");
             const visibleSavedQuoteAmount = savedQuoteAmount ? savedQuoteAmount.innerText.trim() : "";
-            const displayTotalAmount = totalAmount === "₱0.00" && visibleSavedQuoteAmount && visibleSavedQuoteAmount !== "₱0.00"
-                ? visibleSavedQuoteAmount
-                : totalAmount;
+            const displayTotalAmount = savedQuoteTotalAmount ||
+                (totalAmount === "₱0.00" && visibleSavedQuoteAmount && visibleSavedQuoteAmount !== "₱0.00"
+                    ? visibleSavedQuoteAmount
+                    : totalAmount);
 
         let inclusionsList = [];
         let exclusionsList = [];
@@ -3186,6 +3825,13 @@ async function executeQuoteAction(actionType) {
         }
 
         let breakdownHTML = "";
+        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        })[character]);
         
         // Use saved breakdown data from server if available, otherwise read from form
         if (savedQuoteData && savedQuoteData.breakdownDetails) {
@@ -3211,16 +3857,28 @@ async function executeQuoteAction(actionType) {
             } else {
                 // Self-drive breakdown from saved data
                 const baseTotal = bd.unitBase * bd.days;
-                const otTotal = bd.overtime * bd.selfOtHours;
+                const otTotal = bd.overtimeFee != null && Number.isFinite(Number(bd.overtimeFee))
+                    ? Number(bd.overtimeFee)
+                    : bd.overtime * bd.selfOtHours;
                 const deliveryFee = Number(bd.delivery) || 0;
                 const returnFee = Number(bd.return) || 0;
+                const discount = Math.min(baseTotal, Math.max(0, Number(bd.discount) || 0));
+                const addOnsRows = (Array.isArray(bd.addOns) ? bd.addOns : [])
+                    .map(addOn => `<tr><td>${escapeHtml(addOn.label || 'Add-on')}</td><td>${formatMoney(Number(addOn.rate) || 0)}</td></tr>`)
+                    .join('');
+                const depositRow = Number(bd.securityDeposit) > 0
+                    ? `<tr><td>Security Deposit (separate)</td><td>${formatMoney(Number(bd.securityDeposit))}</td></tr>`
+                    : '';
                 
                 breakdownHTML = `
                     <tr><td>Rental Rate (₱${formatMoneyNumber(bd.unitBase)} × ${bd.days} Day/s)</td><td>${formatMoney(baseTotal)}</td></tr>
-                    ${bd.selfOtHours > 0 ? `<tr><td>Overtime Fee (₱${formatMoneyNumber(bd.overtime)} × ${bd.selfOtHours} Hr/s)</td><td>${formatMoney(otTotal)}</td></tr>` : ''}
+                    ${bd.selfOtHours > 0 ? `<tr><td>${bd.overtimeConvertedToFullDay ? 'Overtime (converted to full-day rate)' : `Overtime Fee (₱${formatMoneyNumber(bd.overtime)} × ${bd.selfOtHours} Hr/s)`}</td><td>${formatMoney(otTotal)}</td></tr>` : ''}
+                    ${addOnsRows}
+                    ${discount > 0 ? `<tr><td>Multi-Day Discount</td><td>-${formatMoney(discount)}</td></tr>` : ''}
                     <tr><td>Delivery Fee</td><td>${deliveryFee === 0 ? 'Free' : formatMoney(deliveryFee)}</td></tr>
                     <tr><td>Return Fee</td><td>${returnFee === 0 ? 'Free' : formatMoney(returnFee)}</td></tr>
                     ${bd.childSeat > 0 ? `<tr><td>Child Seat Fee</td><td>${formatMoney(bd.childSeat)}</td></tr>` : ''}
+                    ${depositRow}
                 `;
             }
         } else {
@@ -3261,11 +3919,13 @@ async function executeQuoteAction(actionType) {
                 const sOtHours = parseFloat(document.getElementById("qqSelfOtHours").value) || 0;
                 const sDel = parseFloat(document.getElementById("qqSelfDelivery").value) || 0;
                 const sRet = parseFloat(document.getElementById("qqSelfReturn").value) || 0;
+                const sDiscount = Math.min(sBaseRate * sDays, Math.max(0, parseFloat(document.getElementById("qqSelfDiscount").value) || 0));
                 const sChild = parseFloat(document.getElementById("qqSelfChildSeat").value) || 0;
 
                 breakdownHTML = `
                     <tr><td>Rental Rate (₱${formatMoneyNumber(sBaseRate)} × ${sDays} Day/s)</td><td>${formatMoney(sBaseRate * sDays)}</td></tr>
                     ${sOtHours > 0 ? `<tr><td>Overtime Fee (₱${formatMoneyNumber(sOtRate)} × ${sOtHours} Hr/s)</td><td>${formatMoney(sOtRate * sOtHours)}</td></tr>` : ''}
+                    ${sDiscount > 0 ? `<tr><td>Multi-Day Discount</td><td>-${formatMoney(sDiscount)}</td></tr>` : ''}
                     <tr><td>Delivery Fee</td><td>${sDel === 0 ? 'Free' : formatMoney(sDel)}</td></tr>
                     <tr><td>Return Fee</td><td>${sRet === 0 ? 'Free' : formatMoney(sRet)}</td></tr>
                     ${sChild > 0 ? `<tr><td>Child Seat Fee</td><td>${formatMoney(sChild)}</td></tr>` : ''}
@@ -3464,7 +4124,12 @@ async function prepareNewBookingForm(rentalType) {
     toggleReturnScheduleVisibility(rentalType);
 
     const drawer = document.getElementById("quickQuoteDrawer");
-    if (drawer) drawer.style.display = "none";
+    if (drawer) {
+        drawer.style.display = "none";
+        drawer.setAttribute('aria-hidden', 'true');
+    }
+    document.body.classList.remove('quick-quote-open');
+    document.getElementById('systemQuotationView').style.display = 'none';
     const oldBtn = document.getElementById("dynamicQuickQuoteBtn");
     if (oldBtn) oldBtn.remove();
 
@@ -3526,6 +4191,8 @@ function showView(viewType, { replaceRoute = false } = {}) {
     syncAdminRoute(viewType, replaceRoute);
 
     const mainDashboardView = document.getElementById('mainDashboardView');
+    const systemQuotationView = document.getElementById('systemQuotationView');
+    if (systemQuotationView) systemQuotationView.style.display = 'none';
     const fullPageDetailsView = document.getElementById('fullPageDetailsView');
     const userManagementView = document.getElementById('userManagementView');
     const vehicleManagementView = document.getElementById('vehicleManagementView');
@@ -5263,6 +5930,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // ========================================================
 
 let _currentRates = null;
+let _ratesTablesRendered = false;
 let _activeRatesTab = 'airport';
 let _editingAddOnId = null;
 let _airportRouteDrag = null;
@@ -5275,6 +5943,107 @@ let _keyboardFeeRowId = null;
 let _feeRowSortBound = false;
 let _airportRatesSuggestionsBound = false;
 let _airportProvinceFilter = '';
+const SELF_DRIVE_VEHICLE_TYPES = ['Sedan', 'MPV', 'Electric MPV'];
+const SELF_DRIVE_DURATION_TIERS = [
+    { id: '0-1', label: '0-1 days', minDays: 0, maxDays: 1 },
+    { id: '2-6', label: '2-6 days', minDays: 2, maxDays: 6 },
+    { id: '7-13', label: '7-13 days', minDays: 7, maxDays: 13 },
+    { id: '14-20', label: '14-20 days', minDays: 14, maxDays: 20 },
+    { id: '21-29', label: '21-29 days', minDays: 21, maxDays: 29 },
+    { id: '30+', label: '30+ days', minDays: 30, maxDays: null }
+];
+const SELF_DRIVE_DEFAULT_AREA = 'All Areas';
+let _editingSelfDriveRateId = null;
+let _selfDriveRateFilters = { vehicleType: '', durationTier: '', area: '' };
+
+function getSelfDriveDurationTierForDays(days) {
+    const rentalDays = Number(days);
+    if (!Number.isFinite(rentalDays) || rentalDays < 1) return null;
+    return SELF_DRIVE_DURATION_TIERS.find(tier =>
+        rentalDays >= tier.minDays && (tier.maxDays === null || rentalDays <= tier.maxDays)
+    ) || null;
+}
+
+function getSelfDriveDurationTier(row) {
+    const tierValue = String(row?.durationTier || row?.durationTierId || row?.tier || '').trim().toLowerCase();
+    const tier = SELF_DRIVE_DURATION_TIERS.find(item =>
+        item.id === tierValue || item.label.toLowerCase() === tierValue
+    );
+    if (tier) return tier;
+
+    const minDays = Number(row?.minDays);
+    const maxDays = row?.maxDays === null || row?.maxDays === undefined || row?.maxDays === ''
+        ? null
+        : Number(row.maxDays);
+    return SELF_DRIVE_DURATION_TIERS.find(item =>
+        Number.isFinite(minDays) &&
+        item.minDays === minDays &&
+        item.maxDays === maxDays
+    ) || null;
+}
+
+function normalizeSelfDriveTierRates(rates) {
+    const selfDrive = Array.isArray(rates.selfDrive) ? rates.selfDrive : [];
+    const overtimeRates = Array.isArray(rates.overtimeRates) ? rates.overtimeRates : [];
+    rates.selfDrive = selfDrive.flatMap((row, index) => {
+        const type = String(row.type || row.vehicleType || row.category || '').trim();
+        const tier = getSelfDriveDurationTier(row) || SELF_DRIVE_DURATION_TIERS[0];
+        const configuredOvertime = overtimeRates.find(rate =>
+            normalizeRouteCompareText(rate.vehicleType) === normalizeRouteCompareText(type)
+        )?.hourlyRate;
+        const overtimeRate = row.overtimeRate ?? configuredOvertime ?? 0;
+        const isLegacyFlatRate = !row.durationTier && !row.durationTierId && !row.tier &&
+            row.minDays === undefined && row.maxDays === undefined;
+        const rowId = row.id || `self-drive-${index + 1}`;
+        const rowTiers = isLegacyFlatRate ? SELF_DRIVE_DURATION_TIERS : [tier];
+        return rowTiers.map((rowTier, tierIndex) => ({
+            ...row,
+            id: tierIndex === 0 ? rowId : `${rowId}-${rowTier.id.replace('+', 'plus')}`,
+            type,
+            durationTier: rowTier.id,
+            minDays: rowTier.minDays,
+            maxDays: rowTier.maxDays,
+            area: String(row.area || row.region || SELF_DRIVE_DEFAULT_AREA).trim(),
+            dailyRate: Number(row.dailyRate) || 0,
+            overtimeRate: Number(overtimeRate) || 0
+        }));
+    });
+    return rates.selfDrive;
+}
+
+function normalizeOvertimeRateConfigs(rates) {
+    const selfDrive = Array.isArray(rates.selfDrive) ? rates.selfDrive : [];
+    const currentRates = Array.isArray(rates.overtimeRates) ? rates.overtimeRates : [];
+    const vehicleTypes = Array.from(new Set([
+        ...SELF_DRIVE_VEHICLE_TYPES,
+        ...selfDrive.map(row => String(row.type || '').trim()).filter(Boolean)
+    ]));
+
+    return vehicleTypes.map(vehicleType => {
+        const existing = currentRates.find(row =>
+            String(row.vehicleType || '').trim().toLowerCase() === vehicleType.toLowerCase()
+        );
+        const legacyRate = selfDrive.find(row =>
+            String(row.type || '').trim().toLowerCase() === vehicleType.toLowerCase()
+        )?.overtimeRate;
+        return {
+            id: existing?.id || `overtime-${vehicleType.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            vehicleType,
+            hourlyRate: Number(existing?.hourlyRate ?? legacyRate) || 0,
+            fullDayAfterHours: existing?.fullDayAfterHours ?? null
+        };
+    });
+}
+
+function syncSelfDriveOvertimeRates(rates) {
+    const overtimeRates = Array.isArray(rates.overtimeRates) ? rates.overtimeRates : [];
+    (rates.selfDrive || []).forEach(row => {
+        const matchingRate = overtimeRates.find(item =>
+            String(item.vehicleType || '').trim().toLowerCase() === String(row.type || '').trim().toLowerCase()
+        );
+        if (row.overtimeRate === undefined && matchingRate) row.overtimeRate = Number(matchingRate.hourlyRate) || 0;
+    });
+}
 
 // Keep dashboard destination choices aligned to the airport frontend picker.
 const FRONTEND_AIRPORT_DESTINATIONS = {
@@ -5332,9 +6101,16 @@ async function loadRates() {
         return;
     }
     _currentRates = data.rates || {};
-    _currentRates.inboundOutbound = _currentRates.inboundOutbound || [];
-    _currentRates.selfDriveDelivery = _currentRates.selfDriveDelivery || [];
-    _currentRates.selfDriveReturn = _currentRates.selfDriveReturn || [];
+    _currentRates.airportTransfers = Array.isArray(_currentRates.airportTransfers) ? _currentRates.airportTransfers : [];
+    _currentRates.withDriver = Array.isArray(_currentRates.withDriver) ? _currentRates.withDriver : [];
+    _currentRates.selfDrive = Array.isArray(_currentRates.selfDrive) ? _currentRates.selfDrive : [];
+    _currentRates.inboundOutbound = Array.isArray(_currentRates.inboundOutbound) ? _currentRates.inboundOutbound : [];
+    _currentRates.selfDriveDelivery = Array.isArray(_currentRates.selfDriveDelivery) ? _currentRates.selfDriveDelivery : [];
+    _currentRates.selfDriveReturn = Array.isArray(_currentRates.selfDriveReturn) ? _currentRates.selfDriveReturn : [];
+    _currentRates.selfDriveDiscountRules = Array.isArray(_currentRates.selfDriveDiscountRules) ? _currentRates.selfDriveDiscountRules : [];
+    _currentRates.overtimeRates = normalizeOvertimeRateConfigs(_currentRates);
+    normalizeSelfDriveTierRates(_currentRates);
+    syncSelfDriveOvertimeRates(_currentRates);
     _currentRates.addOns = Array.isArray(_currentRates.addOns) ? _currentRates.addOns : [];
     _editingAddOnId = null;
     initializeAirportRatesSuggestions();
@@ -5477,14 +6253,76 @@ async function saveRates() {
     }
 
     collectRatesFromInputs();
+    normalizeSelfDriveTierRates(_currentRates);
+    const selfDriveRateKeys = new Set();
+    const invalidSelfDriveRate = _currentRates.selfDrive.some(rate => {
+        const tier = getSelfDriveDurationTier(rate);
+        const key = [
+            normalizeRouteCompareText(rate.type),
+            tier?.id || '',
+            normalizeRouteCompareText(rate.area)
+        ].join('|');
+        const duplicate = selfDriveRateKeys.has(key);
+        selfDriveRateKeys.add(key);
+        return !rate.type || !tier || !rate.area ||
+            !Number.isFinite(Number(rate.dailyRate)) || Number(rate.dailyRate) < 0 ||
+            !Number.isFinite(Number(rate.overtimeRate)) || Number(rate.overtimeRate) < 0 ||
+            duplicate;
+    });
+    if (invalidSelfDriveRate) {
+        showRatesStatus('Each Self-Drive rate needs a vehicle type, duration tier, area, and non-negative daily and overtime prices. Duplicate type/tier/area rows are not allowed.', 'error');
+        return false;
+    }
+
+    const invalidDiscountRule = (_currentRates.selfDriveDiscountRules || []).some(rule =>
+        !Number.isInteger(Number(rule.minDays)) ||
+        Number(rule.minDays) < 1 ||
+        (rule.maxDays !== null && (!Number.isInteger(Number(rule.maxDays)) || Number(rule.maxDays) < Number(rule.minDays))) ||
+        !['percent', 'fixed'].includes(rule.discountType) ||
+        !Number.isFinite(Number(rule.value)) ||
+        Number(rule.value) < 0 ||
+        (rule.discountType === 'percent' && Number(rule.value) > 100)
+    );
+    if (invalidDiscountRule) {
+        showRatesStatus('Enter valid discount rules: minimum days must be at least 1, maximum days must be blank or no less than minimum, percentage discounts must be 0–100, and fixed discounts cannot be negative.', 'error');
+        return false;
+    }
+    const invalidOvertimeRate = (_currentRates.overtimeRates || []).some(rate =>
+        !Number.isFinite(Number(rate.hourlyRate)) ||
+        Number(rate.hourlyRate) < 0 ||
+        (rate.fullDayAfterHours !== null &&
+            (!Number.isFinite(Number(rate.fullDayAfterHours)) || Number(rate.fullDayAfterHours) <= 0 || Number(rate.fullDayAfterHours) >= 24))
+    );
+    if (invalidOvertimeRate) {
+        showRatesStatus('Enter non-negative hourly rates and leave the full-day conversion threshold blank or set it between 0 and 24 hours.', 'error');
+        return false;
+    }
+
     const { response, data } = await requestWithFallback('/rates', {
         method: 'PUT',
         headers: getAuthHeaders(),
         body: JSON.stringify({ rates: _currentRates })
     });
     if (response.ok) {
-        _currentRates = data.rates;
-        showRatesStatus(_activeRatesTab === 'addOns' ? 'Add-ons saved successfully!' : _activeRatesTab === 'fees' ? 'Fee changes saved successfully!' : 'Rates saved successfully!', 'success');
+        _currentRates = data.rates || {};
+        _currentRates.airportTransfers = Array.isArray(_currentRates.airportTransfers) ? _currentRates.airportTransfers : [];
+        _currentRates.inboundOutbound = Array.isArray(_currentRates.inboundOutbound) ? _currentRates.inboundOutbound : [];
+        _currentRates.withDriver = Array.isArray(_currentRates.withDriver) ? _currentRates.withDriver : [];
+        _currentRates.selfDrive = Array.isArray(_currentRates.selfDrive) ? _currentRates.selfDrive : [];
+        _currentRates.selfDriveDelivery = Array.isArray(_currentRates.selfDriveDelivery) ? _currentRates.selfDriveDelivery : [];
+        _currentRates.selfDriveReturn = Array.isArray(_currentRates.selfDriveReturn) ? _currentRates.selfDriveReturn : [];
+        _currentRates.addOns = Array.isArray(_currentRates.addOns) ? _currentRates.addOns : [];
+        _currentRates.selfDriveDiscountRules = Array.isArray(_currentRates.selfDriveDiscountRules) ? _currentRates.selfDriveDiscountRules : [];
+        _currentRates.overtimeRates = normalizeOvertimeRateConfigs(_currentRates);
+        normalizeSelfDriveTierRates(_currentRates);
+        syncSelfDriveOvertimeRates(_currentRates);
+        renderRatesTables(_currentRates);
+        showRatesStatus(
+            _activeRatesTab === 'addOns' ? 'Add-ons saved successfully!' :
+                _activeRatesTab === 'fees' ? 'Fee changes saved successfully!' :
+                    _activeRatesTab === 'overtimeRates' ? 'Overtime rates saved successfully!' : 'Rates saved successfully!',
+            'success'
+        );
         return true;
     } else {
         showRatesStatus(data.error || 'Failed to save rates.', 'error');
@@ -5523,10 +6361,25 @@ function collectRatesFromInputs() {
         });
     });
 
-    // Self-drive
-    _currentRates.selfDrive.forEach(row => {
-        const el = document.getElementById(`sd-${row.id}-daily`);
-        if (el) row.dailyRate = parseInt(el.value, 10) || 0;
+    _currentRates.overtimeRates = normalizeOvertimeRateConfigs(_currentRates);
+    _currentRates.overtimeRates.forEach(rate => {
+        const hourlyRate = document.getElementById(`ot-${rate.id}-hourly`);
+        const conversionHours = document.getElementById(`ot-${rate.id}-conversion`);
+        if (hourlyRate) rate.hourlyRate = parseFloat(hourlyRate.value) || 0;
+        if (conversionHours) rate.fullDayAfterHours = conversionHours.value.trim() ? parseFloat(conversionHours.value) || 0 : null;
+    });
+    syncSelfDriveOvertimeRates(_currentRates);
+
+    _currentRates.selfDriveDiscountRules = _currentRates.selfDriveDiscountRules || [];
+    _currentRates.selfDriveDiscountRules.forEach(rule => {
+        const minDays = document.getElementById(`sddr-${rule.id}-min`);
+        const maxDays = document.getElementById(`sddr-${rule.id}-max`);
+        const discountType = document.getElementById(`sddr-${rule.id}-type`);
+        const value = document.getElementById(`sddr-${rule.id}-value`);
+        if (minDays) rule.minDays = Number(minDays.value) || 0;
+        if (maxDays) rule.maxDays = maxDays.value.trim() ? Number(maxDays.value) || 0 : null;
+        if (discountType) rule.discountType = discountType.value;
+        if (value) rule.value = parseFloat(value.value) || 0;
     });
 
     ['selfDriveDelivery', 'selfDriveReturn'].forEach((group) => {
@@ -5545,7 +6398,13 @@ function toggleRatesSubmenu(event) {
 
 async function openRatesTab(tab) {
     showView('ratesManagement');
-    if (!_currentRates) await loadRates();
+    if (!_currentRates) {
+        await loadRates();
+    } else if (!_ratesTablesRendered) {
+        initializeAirportRatesSuggestions();
+        renderRatesTables(_currentRates);
+        renderInboundOutboundProvinceOptions(_currentRates);
+    }
     switchRatesTab(tab);
     syncRatesTabControls();
 
@@ -5580,6 +6439,275 @@ function updateRatesCount(elementId, visibleCount, totalCount, itemLabel) {
     countElement.textContent = visibleCount === totalCount
         ? `${totalCount} ${totalCount === 1 ? itemLabel : `${itemLabel}s`}`
         : `${visibleCount} shown · ${totalCount} total`;
+}
+
+function getSelfDriveRateTypes(rates) {
+    const types = [
+        ...SELF_DRIVE_VEHICLE_TYPES,
+        ...(rates || []).map(row => String(row.type || row.vehicleType || '').trim())
+    ].filter(Boolean);
+    return Array.from(new Map(types.map(type => [normalizeRouteCompareText(type), type])).values());
+}
+
+function getSelfDriveRateAreas(rates) {
+    const bookingAreas = Array.from(document.getElementById('fpArea')?.options || [])
+        .map(option => String(option.value || '').trim())
+        .filter(value => value && !/^(select|choose|all areas)$/i.test(value));
+    const configuredAreas = (rates || []).map(row => String(row.area || row.region || '').trim());
+    const areas = [SELF_DRIVE_DEFAULT_AREA, ...bookingAreas, ...configuredAreas].filter(Boolean);
+    return Array.from(new Map(areas.map(area => [normalizeRouteCompareText(area), area])).values());
+}
+
+function replaceSelectOptions(select, options, placeholder, selectedValue = '') {
+    if (!select) return;
+    const desiredValue = String(selectedValue || '');
+    select.replaceChildren();
+    const placeholderOption = document.createElement('option');
+    placeholderOption.value = '';
+    placeholderOption.textContent = placeholder;
+    select.appendChild(placeholderOption);
+    options.forEach(item => {
+        const option = document.createElement('option');
+        option.value = item.value;
+        option.textContent = item.label;
+        select.appendChild(option);
+    });
+    select.value = options.some(item => item.value === desiredValue) ? desiredValue : '';
+}
+
+function renderSelfDriveRateControls(rates) {
+    const types = getSelfDriveRateTypes(rates);
+    const areas = getSelfDriveRateAreas(rates);
+    const tiers = SELF_DRIVE_DURATION_TIERS.map(tier => ({ value: tier.id, label: tier.label }));
+    replaceSelectOptions(
+        document.getElementById('selfDriveRateTypeFilter'),
+        types.map(type => ({ value: type, label: type })),
+        'All vehicle types',
+        _selfDriveRateFilters.vehicleType
+    );
+    replaceSelectOptions(
+        document.getElementById('selfDriveRateTierFilter'),
+        tiers,
+        'All duration tiers',
+        _selfDriveRateFilters.durationTier
+    );
+    replaceSelectOptions(
+        document.getElementById('selfDriveRateAreaFilter'),
+        areas.map(area => ({ value: area, label: area })),
+        'All booking areas',
+        _selfDriveRateFilters.area
+    );
+    _selfDriveRateFilters.vehicleType = document.getElementById('selfDriveRateTypeFilter')?.value || '';
+    _selfDriveRateFilters.durationTier = document.getElementById('selfDriveRateTierFilter')?.value || '';
+    _selfDriveRateFilters.area = document.getElementById('selfDriveRateAreaFilter')?.value || '';
+    replaceSelectOptions(
+        document.getElementById('selfDriveRateType'),
+        types.map(type => ({ value: type, label: type })),
+        'Select vehicle type',
+        document.getElementById('selfDriveRateType')?.value || types[0] || ''
+    );
+    replaceSelectOptions(
+        document.getElementById('selfDriveRateTier'),
+        tiers,
+        'Select duration tier',
+        document.getElementById('selfDriveRateTier')?.value || SELF_DRIVE_DURATION_TIERS[0].id
+    );
+    replaceSelectOptions(
+        document.getElementById('selfDriveRateArea'),
+        areas.map(area => ({ value: area, label: area })),
+        'Select booking area',
+        document.getElementById('selfDriveRateArea')?.value || SELF_DRIVE_DEFAULT_AREA
+    );
+}
+
+function renderSelfDriveTierRates(rates) {
+    const container = document.getElementById('selfDriveRatesTable');
+    if (!container) return;
+
+    renderSelfDriveRateControls(rates);
+    const filteredRates = rates.filter(row =>
+        (!_selfDriveRateFilters.vehicleType ||
+            normalizeRouteCompareText(row.type) === normalizeRouteCompareText(_selfDriveRateFilters.vehicleType)) &&
+        (!_selfDriveRateFilters.durationTier ||
+            getSelfDriveDurationTier(row)?.id === _selfDriveRateFilters.durationTier) &&
+        (!_selfDriveRateFilters.area ||
+            normalizeRouteCompareText(row.area || row.region || SELF_DRIVE_DEFAULT_AREA) ===
+                normalizeRouteCompareText(_selfDriveRateFilters.area))
+    );
+    updateRatesCount('selfDriveRatesCount', filteredRates.length, rates.length, 'rate');
+    container.replaceChildren();
+
+    const table = document.createElement('table');
+    table.className = 'rates-table self-drive-tier-table';
+    table.innerHTML = '<thead><tr><th>Vehicle Category / Type</th><th>Duration Tier</th><th>Booking Area / Region</th><th>Daily Rate (₱)</th><th>Overtime Rate (₱/hr)</th><th>Actions</th></tr></thead>';
+    const tbody = document.createElement('tbody');
+
+    if (!filteredRates.length) {
+        const row = document.createElement('tr');
+        const emptyCell = document.createElement('td');
+        emptyCell.colSpan = 6;
+        emptyCell.className = 'self-drive-rates-empty';
+        emptyCell.textContent = rates.length
+            ? 'No rates match these filters.'
+            : 'No Self-Drive rates configured. Add a rate to get started.';
+        row.appendChild(emptyCell);
+        tbody.appendChild(row);
+    } else {
+        filteredRates.forEach(rate => {
+            const row = document.createElement('tr');
+            const tier = getSelfDriveDurationTier(rate) || SELF_DRIVE_DURATION_TIERS[0];
+            const cells = [
+                { label: 'Vehicle Category / Type', text: rate.type || rate.vehicleType || '—', badge: true },
+                { label: 'Duration Tier', text: tier.label },
+                { label: 'Booking Area / Region', text: rate.area || rate.region || SELF_DRIVE_DEFAULT_AREA },
+                { label: 'Daily Rate (₱)', text: formatMoney(Number(rate.dailyRate) || 0) },
+                { label: 'Overtime Rate (₱/hr)', text: `${formatMoney(Number(rate.overtimeRate) || 0)} / hr` }
+            ];
+            cells.forEach(cellData => {
+                const cell = document.createElement('td');
+                cell.dataset.label = cellData.label;
+                if (cellData.badge) {
+                    const badge = document.createElement('span');
+                    badge.className = 'rates-badge';
+                    badge.textContent = cellData.text;
+                    cell.appendChild(badge);
+                } else {
+                    cell.textContent = cellData.text;
+                }
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement('td');
+            actionCell.dataset.label = 'Actions';
+            const actions = document.createElement('div');
+            actions.className = 'addons-row-actions self-drive-rate-actions';
+            actions.append(
+                createAddOnActionButton('fa-solid fa-pen', `Edit ${rate.type} ${tier.label} rate`, () => openSelfDriveRateForm(rate.id), 'is-edit'),
+                createAddOnActionButton('fa-solid fa-trash', `Remove ${rate.type} ${tier.label} rate`, () => removeSelfDriveRate(rate.id), 'is-remove')
+            );
+            actionCell.appendChild(actions);
+            row.appendChild(actionCell);
+            tbody.appendChild(row);
+        });
+    }
+
+    table.appendChild(tbody);
+    container.appendChild(table);
+}
+
+function applySelfDriveRateFilters() {
+    _selfDriveRateFilters = {
+        vehicleType: document.getElementById('selfDriveRateTypeFilter')?.value || '',
+        durationTier: document.getElementById('selfDriveRateTierFilter')?.value || '',
+        area: document.getElementById('selfDriveRateAreaFilter')?.value || ''
+    };
+    renderSelfDriveTierRates(_currentRates?.selfDrive || []);
+}
+
+function clearSelfDriveRateFilters() {
+    _selfDriveRateFilters = { vehicleType: '', durationTier: '', area: '' };
+    renderSelfDriveTierRates(_currentRates?.selfDrive || []);
+}
+
+function openSelfDriveRateForm(rateId = null) {
+    if (!_currentRates) return;
+    const form = document.getElementById('selfDriveRateForm');
+    const row = rateId ? _currentRates.selfDrive.find(rate => rate.id === rateId) : null;
+    if (rateId && !row) return;
+
+    _editingSelfDriveRateId = row?.id || null;
+    renderSelfDriveRateControls(_currentRates.selfDrive);
+    form.hidden = false;
+    document.getElementById('selfDriveRateFormTitle').textContent = row ? 'Edit Self-Drive Rate' : 'Add Self-Drive Rate';
+    document.getElementById('selfDriveRateType').value = row?.type || SELF_DRIVE_VEHICLE_TYPES[0];
+    document.getElementById('selfDriveRateTier').value = getSelfDriveDurationTier(row)?.id || SELF_DRIVE_DURATION_TIERS[0].id;
+    document.getElementById('selfDriveRateArea').value = row?.area || SELF_DRIVE_DEFAULT_AREA;
+    document.getElementById('selfDriveRateDaily').value = row ? Number(row.dailyRate) || 0 : '';
+    document.getElementById('selfDriveRateOvertime').value = row
+        ? Number(row.overtimeRate) || 0
+        : getDefaultSelfDriveOvertimeRate(document.getElementById('selfDriveRateType').value);
+    document.getElementById('selfDriveRateType').focus();
+}
+
+function getDefaultSelfDriveOvertimeRate(vehicleType) {
+    const config = normalizeOvertimeRateConfigs(_currentRates || {}).find(rate =>
+        normalizeRouteCompareText(rate.vehicleType) === normalizeRouteCompareText(vehicleType)
+    );
+    const input = config && document.getElementById(`ot-${config.id}-hourly`);
+    return Number(input?.value ?? config?.hourlyRate) || 0;
+}
+
+function setSelfDriveOvertimeDefault() {
+    const input = document.getElementById('selfDriveRateOvertime');
+    const type = document.getElementById('selfDriveRateType')?.value;
+    if (input) input.value = getDefaultSelfDriveOvertimeRate(type);
+}
+
+function closeSelfDriveRateForm() {
+    _editingSelfDriveRateId = null;
+    const form = document.getElementById('selfDriveRateForm');
+    form?.reset();
+    if (form) form.hidden = true;
+}
+
+function saveSelfDriveRateForm(event) {
+    event.preventDefault();
+    if (!_currentRates) return false;
+
+    const type = document.getElementById('selfDriveRateType')?.value.trim() || '';
+    const tierId = document.getElementById('selfDriveRateTier')?.value || '';
+    const area = document.getElementById('selfDriveRateArea')?.value.trim() || '';
+    const dailyValue = document.getElementById('selfDriveRateDaily')?.value;
+    const overtimeValue = document.getElementById('selfDriveRateOvertime')?.value;
+    const dailyRate = Number(dailyValue);
+    const overtimeRate = Number(overtimeValue);
+    const tier = SELF_DRIVE_DURATION_TIERS.find(item => item.id === tierId);
+    if (!type || !tier || !area || dailyValue === '' || overtimeValue === '' ||
+        !Number.isFinite(dailyRate) || dailyRate < 0 ||
+        !Number.isFinite(overtimeRate) || overtimeRate < 0) {
+        showRatesStatus('Choose a vehicle type, duration tier, and area, then enter non-negative daily and overtime rates.', 'error');
+        return false;
+    }
+
+    const duplicate = _currentRates.selfDrive.find(rate =>
+        rate.id !== _editingSelfDriveRateId &&
+        normalizeRouteCompareText(rate.type) === normalizeRouteCompareText(type) &&
+        getSelfDriveDurationTier(rate)?.id === tier.id &&
+        normalizeRouteCompareText(rate.area || rate.region || SELF_DRIVE_DEFAULT_AREA) === normalizeRouteCompareText(area)
+    );
+    if (duplicate) {
+        showRatesStatus('A rate already exists for this vehicle type, duration tier, and booking area.', 'error');
+        return false;
+    }
+
+    const existing = _currentRates.selfDrive.find(rate => rate.id === _editingSelfDriveRateId);
+    const nextRate = {
+        ...(existing || {}),
+        id: existing?.id || `sd-${Date.now()}`,
+        vehicle: existing?.vehicle || type,
+        type,
+        durationTier: tier.id,
+        minDays: tier.minDays,
+        maxDays: tier.maxDays,
+        area,
+        dailyRate,
+        overtimeRate
+    };
+    if (existing) Object.assign(existing, nextRate);
+    else _currentRates.selfDrive.push(nextRate);
+
+    closeSelfDriveRateForm();
+    renderSelfDriveTierRates(_currentRates.selfDrive);
+    showRatesStatus(`${existing ? 'Self-Drive rate updated' : 'Self-Drive rate added'}. Click Save All Rates to apply live.`, 'success');
+    return false;
+}
+
+function removeSelfDriveRate(rateId) {
+    const rate = _currentRates?.selfDrive?.find(item => item.id === rateId);
+    if (!rate || !window.confirm(`Remove ${rate.type} ${getSelfDriveDurationTier(rate)?.label || ''} rate?`)) return;
+    _currentRates.selfDrive = _currentRates.selfDrive.filter(item => item.id !== rateId);
+    renderSelfDriveTierRates(_currentRates.selfDrive);
+    showRatesStatus('Self-Drive rate removed. Click Save All Rates to apply live.', 'success');
 }
 
 function renderRatesTables(rates) {
@@ -5669,28 +6797,81 @@ function renderRatesTables(rates) {
             </table>`;
     }
 
-    // Self-drive table
-    const sdEl = document.getElementById('selfDriveRatesTable');
-    if (sdEl && rates.selfDrive) {
-        updateRatesCount('selfDriveRatesCount', rates.selfDrive.length, rates.selfDrive.length, 'vehicle');
-        sdEl.innerHTML = `
-            <table class="rates-table">
-                <thead><tr>
-                    <th>Vehicle</th><th>Type</th><th>Daily Rate (₱)</th>
-                </tr></thead>
-                <tbody>
-                    ${rates.selfDrive.map(r => `
-                        <tr>
-                            <td data-label="Vehicle"><strong>${r.vehicle}</strong></td>
-                            <td data-label="Type"><span class="rates-badge">${r.type}</span></td>
-                            <td data-label="Daily Rate (₱)"><input type="number" id="sd-${r.id}-daily" value="${r.dailyRate}" min="0" class="rates-input" aria-label="Daily rate for ${r.vehicle}"></td>
-                        </tr>`).join('')}
-                </tbody>
-            </table>`;
-    }
-
+    renderSelfDriveTierRates(rates.selfDrive || []);
+    renderSelfDriveDiscountRules(rates.selfDriveDiscountRules || []);
+    renderOvertimeRatesTable(rates.overtimeRates || []);
     renderFeesTable();
     renderAddOnsTable();
+    _ratesTablesRendered = true;
+}
+
+function renderOvertimeRatesTable(overtimeRates) {
+    const container = document.getElementById('overtimeRatesTable');
+    if (!container) return;
+
+    container.innerHTML = `
+        <table class="rates-table">
+            <thead><tr><th>Vehicle Type</th><th>Overtime Rate (₱ / hour)</th><th>Convert to full-day rate at (hours, optional)</th></tr></thead>
+            <tbody>
+                ${overtimeRates.map(rate => `
+                    <tr>
+                        <td data-label="Vehicle Type"><strong>${rate.vehicleType}</strong></td>
+                        <td data-label="Overtime Rate (₱ / hour)"><input type="number" id="ot-${rate.id}-hourly" value="${Number(rate.hourlyRate) || 0}" min="0" step="0.01" class="rates-input" aria-label="${rate.vehicleType} hourly overtime rate"></td>
+                        <td data-label="Convert to full-day rate at (hours, optional)"><input type="number" id="ot-${rate.id}-conversion" value="${rate.fullDayAfterHours ?? ''}" min="0.01" max="23.99" step="0.01" class="rates-input" aria-label="${rate.vehicleType} overtime hours before conversion to a full day"></td>
+                    </tr>`).join('')}
+            </tbody>
+        </table>`;
+}
+
+function renderSelfDriveDiscountRules(rules) {
+    const container = document.getElementById('selfDriveDiscountRulesTable');
+    if (!container) return;
+
+    if (!rules.length) {
+        container.innerHTML = '<p class="rates-context-note">No multi-day discounts configured.</p>';
+        return;
+    }
+
+    container.innerHTML = `
+        <table class="rates-table">
+            <thead><tr><th>From (days)</th><th>Through (days, optional)</th><th>Discount type</th><th>Discount value</th><th>Action</th></tr></thead>
+            <tbody>
+                ${rules.map(rule => `
+                    <tr>
+                        <td data-label="From (days)"><input type="number" id="sddr-${rule.id}-min" value="${rule.minDays ?? 1}" min="1" step="1" class="rates-input" aria-label="Minimum rental days"></td>
+                        <td data-label="Through (days, optional)"><input type="number" id="sddr-${rule.id}-max" value="${rule.maxDays ?? ''}" min="1" step="1" class="rates-input" aria-label="Maximum rental days"></td>
+                        <td data-label="Discount type">
+                            <select id="sddr-${rule.id}-type" class="rates-input" aria-label="Discount type">
+                                <option value="percent" ${rule.discountType !== 'fixed' ? 'selected' : ''}>Percentage (%)</option>
+                                <option value="fixed" ${rule.discountType === 'fixed' ? 'selected' : ''}>Fixed amount (₱)</option>
+                            </select>
+                        </td>
+                        <td data-label="Discount value"><input type="number" id="sddr-${rule.id}-value" value="${Number(rule.value) || 0}" min="0" step="0.01" class="rates-input" aria-label="Discount value"></td>
+                        <td data-label="Action"><button type="button" class="btn-secondary" onclick="removeSelfDriveDiscountRule('${rule.id}')">Remove</button></td>
+                    </tr>`).join('')}
+            </tbody>
+        </table>`;
+}
+
+function addSelfDriveDiscountRule() {
+    if (!_currentRates) return;
+    collectRatesFromInputs();
+    _currentRates.selfDriveDiscountRules = _currentRates.selfDriveDiscountRules || [];
+    _currentRates.selfDriveDiscountRules.push({
+        id: `sddr${Date.now()}`,
+        minDays: 3,
+        maxDays: 6,
+        discountType: 'percent',
+        value: 0
+    });
+    renderSelfDriveDiscountRules(_currentRates.selfDriveDiscountRules);
+}
+
+function removeSelfDriveDiscountRule(ruleId) {
+    if (!_currentRates) return;
+    collectRatesFromInputs();
+    _currentRates.selfDriveDiscountRules = (_currentRates.selfDriveDiscountRules || []).filter(rule => rule.id !== ruleId);
+    renderSelfDriveDiscountRules(_currentRates.selfDriveDiscountRules);
 }
 
 function renderAddOnsTable() {
@@ -6378,10 +7559,12 @@ function switchRatesTab(tab) {
     const saveButton = document.getElementById('saveAllRatesBtn');
     const isFeesView = tab === 'fees';
     const isAddOnsView = tab === 'addOns';
+    const isOvertimeRatesView = tab === 'overtimeRates';
     const sectionTitles = {
         airport: 'Airport Transfers',
         withDriver: 'With Driver',
         selfDrive: 'Self-Drive',
+        overtimeRates: 'Overtime Rates',
         inboundOutbound: 'Inbound/Outbound'
     };
     if (title) title.textContent = isFeesView ? 'Fees' : isAddOnsView ? 'Add-Ons' : sectionTitles[tab] || 'Rates Management';
@@ -6390,6 +7573,8 @@ function switchRatesTab(tab) {
             ? '<i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i> Save Fee Changes'
             : isAddOnsView
                 ? '<i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i> Save Add-On Changes'
+                : isOvertimeRatesView
+                    ? '<i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i> Save Overtime Rates'
                 : '<i class="fa-solid fa-floppy-disk" style="margin-right:6px;"></i> Save All Rates';
     }
 }

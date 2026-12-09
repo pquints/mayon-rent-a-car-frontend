@@ -14,7 +14,7 @@
         }
     </script>
     <title>Mayon Rent a Car - Login Portal</title>
-    <link rel="stylesheet" href="dashboard-style.css?v=20261123-02">
+    <link rel="stylesheet" href="dashboard-style.css?v=20261209-06">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/svg+xml" href="images/Mayon.svg?v=20260713">
     <link rel="shortcut icon" href="images/Mayon.svg?v=20260713">
@@ -241,6 +241,7 @@
                 </a>
                 <div id="ratesSubmenu" class="nav-submenu hidden" aria-label="Rate categories submenu">
                     <a href="#" class="nav-submenu-item" data-tab="selfDrive" onclick="openRatesTab('selfDrive'); return false;">Self-Drive</a>
+                    <a href="#" class="nav-submenu-item" data-tab="overtimeRates" onclick="openRatesTab('overtimeRates'); return false;">Overtime Rates</a>
                     <a href="#" class="nav-submenu-item" data-tab="withDriver" onclick="openRatesTab('withDriver'); return false;">With Driver</a>
                     <a href="#" class="nav-submenu-item" data-tab="airport" onclick="openRatesTab('airport'); return false;">Airport Transfers</a>
                     <a href="#" class="nav-submenu-item" data-tab="inboundOutbound" onclick="openRatesTab('inboundOutbound'); return false;">Inbound/Outbound</a>
@@ -640,13 +641,15 @@
                     <div class="booking-details-heading">
                         <p class="dashboard-page-eyebrow">Bookings</p>
                         <h2 id="bookingDetailsTitle" tabindex="-1">
-                            Booking Ref # <span id="fpRef">—</span>
+                            <span class="booking-ref-label">Booking Ref #</span>
+                            <span id="fpRef">—</span>
                             <button type="button" id="btnCopyDetails" class="icon-button" title="Copy all details" aria-label="Copy all booking details">
                                 <i class="fa-solid fa-copy" aria-hidden="true"></i>
                             </button>
                         </h2>
                     </div>
                     <div class="booking-details-actions">
+                        <div id="bookingQuoteActions" class="booking-quote-actions" hidden></div>
                         <button id="fpSaveBtn" type="button" class="booking-save-btn">Save</button>
                         <button id="btnBackToDashboard" type="button" class="booking-back-btn">Go back</button>
                     </div>
@@ -713,7 +716,7 @@
                     </div>
                     <div class="dashboard-form-field">
                         <label for="fpVehicleType">Vehicle type</label>
-                        <select id="fpVehicleType" class="dashboard-form-input">
+                        <select id="fpVehicleType" class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()">
                             <option value="">Select vehicle type</option>
                             <option value="Sedan">Sedan</option>
                             <option value="MPV">MPV</option>
@@ -722,7 +725,7 @@
                     </div>
                     <div class="dashboard-form-field">
                         <label for="fpAssignedVehicle">Assigned fleet vehicle</label>
-                        <select id="fpAssignedVehicle" class="dashboard-form-input">
+                        <select id="fpAssignedVehicle" class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()">
                             <option value="">Not assigned</option>
                         </select>
                     </div>
@@ -737,15 +740,15 @@
                         <h3>Pick-up schedule</h3>
                         <div class="dashboard-form-field">
                             <label for="fpPickDate">Date</label>
-                            <input type="date" id="fpPickDate" class="dashboard-form-input">
+                            <input type="date" id="fpPickDate" class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()">
                         </div>
                         <div class="dashboard-form-field">
                             <label for="fpPickTime">Time</label>
-                            <input type="time" id="fpPickTime" class="dashboard-form-input">
+                            <input type="time" id="fpPickTime" class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()">
                         </div>
                         <div class="dashboard-form-field">
                             <span class="dashboard-form-label">Pick-up location</span>
-                            <select id="fpPickAddrSelect" aria-label="Pick-up Location" hidden class="dashboard-form-input"></select>
+                            <select id="fpPickAddrSelect" aria-label="Pick-up Location" hidden class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()"></select>
                             <input type="text" id="fpPickAddr" aria-label="Custom pick-up location" class="dashboard-form-input">
                         </div>
                         <div class="dashboard-form-field">
@@ -762,15 +765,15 @@
                         <h3>Return schedule</h3>
                         <div class="dashboard-form-field">
                             <label for="fpReturnDate">Date</label>
-                            <input type="date" id="fpReturnDate" class="dashboard-form-input">
+                            <input type="date" id="fpReturnDate" class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()">
                         </div>
                         <div class="dashboard-form-field">
                             <label for="fpReturnTime">Time</label>
-                            <input type="time" id="fpReturnTime" class="dashboard-form-input">
+                            <input type="time" id="fpReturnTime" class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()">
                         </div>
                         <div class="dashboard-form-field">
                             <span class="dashboard-form-label">Return location</span>
-                            <select id="fpReturnAddrSelect" aria-label="Return Location" hidden class="dashboard-form-input"></select>
+                            <select id="fpReturnAddrSelect" aria-label="Return Location" hidden class="dashboard-form-input" onchange="refreshSelfDriveQuoteFromBooking()"></select>
                             <input type="text" id="fpReturnAddr" aria-label="Custom return location" class="dashboard-form-input">
                         </div>
                         <div class="dashboard-form-field">
@@ -816,8 +819,121 @@
                     <button type="button" class="btn-secondary" onclick="executeQuoteAction('download-pdf')"><i class="fa-solid fa-download"></i> Download PDF</button>
                 </div>
 
-                <div id="bookingQuoteActions" class="booking-quote-actions" hidden></div>
             </div>
+            <section id="systemQuotationView" class="dashboard-page-panel system-quotation-view" style="display:none;" aria-labelledby="systemQuoteTitle">
+                <header class="system-quotation-header">
+                    <div>
+                        <p class="dashboard-page-eyebrow">Self-Drive</p>
+                        <h2 id="systemQuoteTitle">System Quotation</h2>
+                        <p>Booking <strong id="systemQuoteBookingRef">—</strong></p>
+                    </div>
+                    <button type="button" class="btn-secondary" onclick="cancelSystemQuotation()">Cancel</button>
+                </header>
+
+                <div class="system-quotation-layout">
+                    <form id="systemQuoteForm" class="system-quotation-form" onsubmit="return false;">
+                        <section class="system-quote-section">
+                            <h3>Service &amp; Vehicle</h3>
+                            <div class="system-quote-field-grid">
+                                <div class="system-quote-field"><label for="sqRentalType">Rental type</label><input id="sqRentalType" type="text" value="Self-Drive" readonly></div>
+                                <div class="system-quote-field"><label for="sqVehicleType">Vehicle type</label><input id="sqVehicleType" type="text" readonly></div>
+                                <div class="system-quote-field"><label for="sqStartDateTime">Start date &amp; time</label><input id="sqStartDateTime" type="datetime-local" readonly></div>
+                                <div class="system-quote-field"><label for="sqEndDateTime">End date &amp; time</label><input id="sqEndDateTime" type="datetime-local" readonly></div>
+                            </div>
+                            <div class="system-quote-field system-quote-addons-field">
+                                <span class="system-quote-field-label">Add-ons</span>
+                                <div id="sqAddOnsList" class="system-quote-addons-list"></div>
+                            </div>
+                        </section>
+
+                        <section class="system-quote-section">
+                            <h3>Rates, Fees &amp; Discounts</h3>
+                            <div class="system-quote-field-grid">
+                                <div class="system-quote-field">
+                                    <label for="sqSystemBaseRate">System daily rate (₱)</label>
+                                    <input id="sqSystemBaseRate" type="number" readonly>
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqSystemOvertimeRate">System overtime rate (₱ / hour)</label>
+                                    <input id="sqSystemOvertimeRate" type="number" readonly>
+                                </div>
+                                <div class="system-quote-field system-quote-toggle-field">
+                                    <label><input id="sqUseCustomRate" type="checkbox" onchange="toggleSystemQuoteOverride('rate')"> Use custom rate</label>
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqCustomBaseRate">Custom daily rate (₱)</label>
+                                    <input id="sqCustomBaseRate" type="number" min="0" step="0.01" disabled oninput="recalculateSystemQuote()">
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqCustomOvertimeRate">Custom overtime rate (₱ / hour)</label>
+                                    <input id="sqCustomOvertimeRate" type="number" min="0" step="0.01" disabled oninput="recalculateSystemQuote()">
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqDeliveryFee">Delivery fee (₱)</label>
+                                    <input id="sqDeliveryFee" type="number" min="0" step="0.01" oninput="recalculateSystemQuote()">
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqReturnFee">Return fee (₱)</label>
+                                    <input id="sqReturnFee" type="number" min="0" step="0.01" oninput="recalculateSystemQuote()">
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqSecurityDeposit">Security deposit (₱)</label>
+                                    <input id="sqSecurityDeposit" type="number" min="0" step="0.01" value="5000" oninput="recalculateSystemQuote()">
+                                </div>
+                                <div class="system-quote-field system-quote-toggle-field">
+                                    <label><input id="sqCustomDiscountEnabled" type="checkbox" onchange="toggleSystemQuoteOverride('discount')"> Custom less discount</label>
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqCustomDiscount">Custom less discount (₱)</label>
+                                    <input id="sqCustomDiscount" type="number" min="0" step="0.01" disabled oninput="recalculateSystemQuote()">
+                                </div>
+                                <div class="system-quote-field">
+                                    <label for="sqQuotedAmount">Quoted amount (₱)</label>
+                                    <input id="sqQuotedAmount" type="number" readonly>
+                                </div>
+                            </div>
+                            <p id="sqRatesNotice" class="system-quote-note" role="status"></p>
+                        </section>
+                    </form>
+
+                    <aside class="system-quote-summary" aria-labelledby="systemQuoteSummaryTitle">
+                        <div class="system-quote-summary-top">
+                            <div>
+                                <p class="dashboard-page-eyebrow">Live pricing</p>
+                                <h3 id="systemQuoteSummaryTitle">Quote Summary</h3>
+                            </div>
+                            <button type="button" class="btn-primary" onclick="recalculateSystemQuote(true)">
+                                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Recalculate
+                            </button>
+                        </div>
+                        <p class="system-quote-vat-note">VAT not applied.</p>
+                        <div class="system-quote-duration" aria-live="polite">
+                            <span>Computed duration</span>
+                            <strong id="sqComputedDuration">—</strong>
+                            <small id="sqDurationBreakdown">—</small>
+                        </div>
+                        <p id="sqAppliedRate" class="system-quote-applied-rate" aria-live="polite">Rate tier: —</p>
+                        <dl class="system-quote-breakdown">
+                            <div><dt>Rental Rate</dt><dd id="sqRentalRateTotal">₱0.00</dd></div>
+                            <div><dt>Overtime</dt><dd id="sqOvertimeTotal">₱0.00</dd></div>
+                            <div><dt>Add-ons total</dt><dd id="sqAddOnsTotal">₱0.00</dd></div>
+                            <div><dt>Delivery &amp; return fees</dt><dd id="sqLocationFeesTotal">₱0.00</dd></div>
+                            <div class="system-quote-breakdown-subtotal"><dt>Total amount</dt><dd id="sqTotalAmount">₱0.00</dd></div>
+                            <div><dt>Less discount</dt><dd id="sqLessDiscount">−₱0.00</dd></div>
+                            <div class="system-quote-breakdown-due"><dt>Total amount due</dt><dd id="sqTotalDue">₱0.00</dd></div>
+                            <div class="system-quote-deposit"><dt>Security deposit (separate)</dt><dd id="sqDepositSummary">₱5,000.00</dd></div>
+                        </dl>
+                        <div id="sqQuoteError" class="system-quote-error" role="alert" hidden></div>
+                        <div class="system-quote-actions">
+                            <button type="button" class="btn-secondary" onclick="executeQuoteAction('download-pdf')">
+                                <i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download PDF quotation
+                            </button>
+                            <button type="button" class="btn-primary" onclick="submitSystemQuotation()">Submit</button>
+                            <button type="button" class="btn-secondary" onclick="cancelSystemQuotation()">Cancel</button>
+                        </div>
+                    </aside>
+                </div>
+            </section>
             <!-- VEHICLE EDIT FULL PAGE VIEW -->
             <div id="vehicleEditView" class="dashboard-page-panel dashboard-page-panel--spaced" style="display: none;">
                 <form id="vehicleForm" novalidate>
@@ -1069,11 +1185,67 @@
 
                 <!-- Self-Drive Tab -->
                 <div id="rates-tab-selfDrive" class="rates-tab-pane" style="display:none;">
-                    <div class="rates-pane-meta">
-                        <p class="rates-context-note">Base rental prices are also shown on the fleet page.</p>
+                    <div class="self-drive-rates-heading">
+                        <div>
+                            <h3>Tiered Self-Drive Rates</h3>
+                            <p class="rates-context-note">Set daily and overtime prices by vehicle type, rental duration, and booking area. Existing flat prices carry forward to each tier until changed; System Quotations use the selected tier instead of an automatic discount.</p>
+                        </div>
                         <span id="selfDriveRatesCount" class="rates-count-badge" aria-live="polite"></span>
+                        <button type="button" class="btn-primary" onclick="openSelfDriveRateForm()">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Self-Drive Rate
+                        </button>
                     </div>
+                    <section class="self-drive-rate-filters" aria-labelledby="selfDriveRateFiltersTitle">
+                        <h4 id="selfDriveRateFiltersTitle">Find rates</h4>
+                        <div class="self-drive-rate-filter-grid">
+                            <div><label for="selfDriveRateTypeFilter">Vehicle Category / Type</label><select id="selfDriveRateTypeFilter" class="rates-input"><option value="">All vehicle types</option></select></div>
+                            <div><label for="selfDriveRateTierFilter">Duration Tier</label><select id="selfDriveRateTierFilter" class="rates-input"><option value="">All duration tiers</option></select></div>
+                            <div><label for="selfDriveRateAreaFilter">Booking Area / Region</label><select id="selfDriveRateAreaFilter" class="rates-input"><option value="">All booking areas</option></select></div>
+                            <div class="self-drive-rate-filter-actions">
+                                <button type="button" class="btn-primary" onclick="applySelfDriveRateFilters()">Apply filters</button>
+                                <button type="button" class="btn-secondary" onclick="clearSelfDriveRateFilters()">Clear</button>
+                            </div>
+                        </div>
+                    </section>
+                    <form id="selfDriveRateForm" class="self-drive-rate-form" hidden onsubmit="return saveSelfDriveRateForm(event)">
+                        <div class="self-drive-rate-form-heading">
+                            <div>
+                                <h4 id="selfDriveRateFormTitle">Add Self-Drive Rate</h4>
+                                <p>Enter a non-negative daily price and hourly overtime price for this tier.</p>
+                            </div>
+                        </div>
+                        <div class="self-drive-rate-form-grid">
+                            <div><label for="selfDriveRateType">Vehicle Category / Type</label><select id="selfDriveRateType" class="rates-input" required onchange="setSelfDriveOvertimeDefault()"></select></div>
+                            <div><label for="selfDriveRateTier">Duration Tier</label><select id="selfDriveRateTier" class="rates-input" required></select></div>
+                            <div><label for="selfDriveRateArea">Booking Area / Region</label><select id="selfDriveRateArea" class="rates-input" required></select></div>
+                            <div><label for="selfDriveRateDaily">Daily Rate (₱)</label><input id="selfDriveRateDaily" class="rates-input" type="number" min="0" step="0.01" required></div>
+                            <div><label for="selfDriveRateOvertime">Overtime Rate (₱/hr)</label><input id="selfDriveRateOvertime" class="rates-input" type="number" min="0" step="0.01" required></div>
+                        </div>
+                        <div class="self-drive-rate-form-actions">
+                            <button type="submit" class="btn-primary">Save rate</button>
+                            <button type="button" class="btn-secondary" onclick="closeSelfDriveRateForm()">Cancel</button>
+                        </div>
+                    </form>
                     <div id="selfDriveRatesTable"></div>
+                    <section class="self-drive-discounts" aria-labelledby="selfDriveDiscountsTitle">
+                        <div class="fees-list-heading">
+                            <div>
+                                <h3 id="selfDriveDiscountsTitle">Multi-Day Discount Rules</h3>
+                                <p>These legacy rules remain available for Manual quotations. In-System quotes use the selected duration-tier price and only apply a custom discount when enabled.</p>
+                            </div>
+                            <button type="button" class="btn-secondary" onclick="addSelfDriveDiscountRule()">
+                                <i class="fa-solid fa-plus" aria-hidden="true"></i> Add Discount Rule
+                            </button>
+                        </div>
+                        <div id="selfDriveDiscountRulesTable"></div>
+                    </section>
+                </div>
+
+                <div id="rates-tab-overtimeRates" class="rates-tab-pane" style="display:none;">
+                    <div class="rates-pane-meta">
+                        <p class="rates-context-note">Set the default hourly overtime price for new Self-Drive tiers and the full-day conversion threshold. System Quotations use each matching tier's overtime price.</p>
+                    </div>
+                    <div id="overtimeRatesTable"></div>
                 </div>
 
                 <div id="rates-tab-fees" class="rates-tab-pane" style="display:none;">
@@ -1381,7 +1553,7 @@
         });
     </script>
     <script src="auth-utils.js?v=20261118-02"></script>
-    <script src="dashboard.js?v=20261123-04"></script>
+    <script src="dashboard.js?v=20261209-06"></script>
     
     <!-- USER FORM -->
     <div id="userModal" class="user-modal-overlay" style="display: none;">
@@ -1554,10 +1726,14 @@
         </div>
     </div>
     
-    <div id="quickQuoteDrawer" class="quick-quote-drawer" style="display: none;">
+    <div id="quickQuoteDrawer" class="quick-quote-drawer" style="display: none;" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="quickQuoteTitle" onclick="if (event.target === this) closeQuoteDrawer()">
         <div class="quick-quote-card">
             <header class="quick-quote-header">
-                <h3><i class="fa-solid fa-calculator" aria-hidden="true"></i> Cost Calculator — <span id="qqRefLabel">MRAC-XXXXX</span></h3>
+                <h3 id="quickQuoteTitle">
+                    <i class="fa-solid fa-calculator" aria-hidden="true"></i>
+                    <span>Cost Calculator</span>
+                    <span class="quick-quote-reference">— <span id="qqRefLabel">MRAC-XXXXX</span></span>
+                </h3>
                 <button type="button" class="icon-button icon-button--on-dark" onclick="closeQuoteDrawer()" aria-label="Close cost calculator">&times;</button>
             </header>
 
@@ -1622,12 +1798,13 @@
                 </div>
 
                 <div id="qqSelfDriveSection" class="quick-quote-field-grid quick-quote-self-drive" style="display: none;">
-                    <div class="quick-quote-field"><label for="qqSelfUnitBase">Unit base cost (₱ / day)</label><input type="number" id="qqSelfUnitBase" value="0" oninput="calculateTotalQuote()"></div>
-                    <div class="quick-quote-field"><label for="qqSelfDays">No. of days</label><input type="number" id="qqSelfDays" value="1" min="1" oninput="calculateTotalQuote()"></div>
-                    <div class="quick-quote-field"><label for="qqSelfOvertime">Overtime rate (₱ / hour)</label><input type="number" id="qqSelfOvertime" value="0" oninput="calculateTotalQuote()"></div>
-                    <div class="quick-quote-field"><label for="qqSelfOtHours">Overtime hours</label><input type="number" id="qqSelfOtHours" value="0" min="0" oninput="calculateTotalQuote()"></div>
+                    <div class="quick-quote-field"><label for="qqSelfUnitBase">Unit base cost (₱ / day)</label><input type="number" id="qqSelfUnitBase" value="0" step="0.01" oninput="updateSelfDriveDiscountFromDays()"></div>
+                    <div class="quick-quote-field"><label for="qqSelfDays">No. of days</label><input type="number" id="qqSelfDays" value="1" min="1" oninput="updateSelfDriveDiscountFromDays()"></div>
+                    <div class="quick-quote-field"><label for="qqSelfOvertime">Overtime rate (₱ / hour)</label><input type="number" id="qqSelfOvertime" value="0" step="0.01" oninput="calculateTotalQuote()"></div>
+                    <div class="quick-quote-field"><label for="qqSelfOtHours">Overtime hours</label><input type="number" id="qqSelfOtHours" value="0" min="0" step="0.01" oninput="calculateTotalQuote()"></div>
                     <div class="quick-quote-field"><label for="qqSelfDelivery">Delivery fee (₱)</label><input type="number" id="qqSelfDelivery" value="0" oninput="calculateTotalQuote()"></div>
                     <div class="quick-quote-field"><label for="qqSelfReturn">Return fee (₱)</label><input type="number" id="qqSelfReturn" value="0" oninput="calculateTotalQuote()"></div>
+                    <div class="quick-quote-field"><label for="qqSelfDiscount">Multi-day discount (₱)</label><input type="number" id="qqSelfDiscount" value="0" min="0" step="0.01" oninput="calculateTotalQuote()"></div>
                     <div class="quick-quote-field"><label for="qqSelfChildSeat">Child seat fee (₱)</label><input type="number" id="qqSelfChildSeat" value="0" oninput="calculateTotalQuote()"></div>
                 </div>
 
@@ -1637,13 +1814,13 @@
                     <input type="number" id="qqQuantity" value="1" min="1" max="99" oninput="calculateTotalQuote()">
                 </div>
 
+            </div>
+
+            <footer class="quick-quote-actions">
                 <div class="quick-quote-total">
                     <span>Total amount due</span>
                     <span id="lblTotal">₱0.00</span>
                 </div>
-            </div>
-
-            <footer class="quick-quote-actions">
                 <div class="quick-quote-action-row">
                     <button type="button" class="btn-primary" onclick="executeQuoteAction('send-save')"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Save &amp; send email</button>
                     <button type="button" class="btn-secondary" onclick="executeQuoteAction('save-only')"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Save quote only</button>
