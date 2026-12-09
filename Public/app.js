@@ -66,6 +66,88 @@ function getPhoneDigitsWithoutCountryCode(value) {
     return cleanedValue.replace(/^\+/, '').replace(/^0+/, '');
 }
 
+function setBookingContactFieldError(field, message) {
+    const group = field.closest('.input-group');
+    if (!group) return;
+
+    const errorId = `${field.id || field.name}-validation-error`;
+    let error = group.querySelector(`#${CSS.escape(errorId)}`);
+    if (!error) {
+        error = document.createElement('small');
+        error.className = 'booking-field-error';
+        error.id = errorId;
+        group.appendChild(error);
+    }
+
+    error.textContent = message;
+    field.classList.add('input-error');
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', errorId);
+}
+
+function clearBookingContactFieldError(field) {
+    if (!field) return;
+    field.classList.remove('input-error');
+    field.removeAttribute('aria-invalid');
+    const errorId = `${field.id || field.name}-validation-error`;
+    if (field.getAttribute('aria-describedby') === errorId) field.removeAttribute('aria-describedby');
+    field.closest('.input-group')?.querySelector(`#${CSS.escape(errorId)}`)?.remove();
+}
+
+function attachBookingContactRecoveryListeners(form) {
+    ['contact_no', 'email'].forEach(name => {
+        const field = form.querySelector(`[name="${name}"]`);
+        if (!field) return;
+        field.addEventListener('input', () => clearBookingContactFieldError(field));
+        field.addEventListener('change', () => clearBookingContactFieldError(field));
+    });
+}
+
+function validateBookingContactFields(form) {
+    const phoneField = form.querySelector('[name="contact_no"]');
+    const emailField = form.querySelector('[name="email"]');
+    if (!phoneField || !emailField) return true;
+
+    clearBookingContactFieldError(phoneField);
+    clearBookingContactFieldError(emailField);
+
+    const phone = phoneField.value.trim();
+    const normalizedPhone = phone.replace(/[^\d+]/g, '');
+    const selectedCountry = PHONE_COUNTRIES.find(country => country.code === phoneField.dataset.countryCode);
+    const phoneIsEmpty = !normalizedPhone || normalizedPhone === selectedCountry?.dial;
+    const phoneValid = /^(\+\d{7,15}|0\d{7,14})$/.test(normalizedPhone);
+    const email = emailField.value.trim();
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) &&
+        !emailField.validity.typeMismatch;
+    const invalidFields = [];
+
+    if (!phoneValid) {
+        setBookingContactFieldError(
+            phoneField,
+            phoneIsEmpty ? 'Please enter your mobile number.' : 'Please enter a valid mobile number.'
+        );
+        invalidFields.push(phoneField);
+    }
+
+    if (!emailValid) {
+        setBookingContactFieldError(
+            emailField,
+            email ? 'Please enter a valid email address.' : 'Please enter your email address.'
+        );
+        invalidFields.push(emailField);
+    }
+
+    if (!invalidFields.length) return true;
+
+    const firstInvalidField = invalidFields[0];
+    firstInvalidField.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    firstInvalidField.focus({ preventScroll: true });
+    window.alert(invalidFields.length === 2
+        ? 'Please fill in your mobile number and email address before submitting.'
+        : 'Please check your mobile number and email address before submitting.');
+    return false;
+}
+
 function enhancePhoneInputs() {
     document.querySelectorAll('input[type="tel"]').forEach(input => {
         if (input.dataset.countryPickerReady === 'true') return;
@@ -678,9 +760,14 @@ document.addEventListener('DOMContentLoaded', () => {
     // ==========================================
     if (bookingForm) {
         attachFieldRecoveryListeners();
+        attachBookingContactRecoveryListeners(bookingForm);
 
         bookingForm.addEventListener('submit', async function(e) {
             e.preventDefault();
+
+            if (!validateBookingContactFields(bookingForm)) {
+                return;
+            }
 
             if (!validateStepInputs()) {
                 alert('Pakikumpleto ang mga kulang na impormasyon.');
@@ -726,6 +813,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         return;
                     }
                 }
+            }
+
+            if (!bookingForm.checkValidity()) {
+                bookingForm.reportValidity();
+                return;
             }
 
             // Execute reCAPTCHA v3 before submitting
@@ -1062,6 +1154,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const wizardDropoff = document.getElementById('wizardDropoff');
 
     if (!plannerFrom || !plannerDate || !plannerTime || !destinationPicker || !wizardForm || !modal) return;
+    attachBookingContactRecoveryListeners(wizardForm);
 
     const isLocalDevelopment = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     const BOOKING_API_ENDPOINT = isLocalDevelopment ? 'http://127.0.0.1:3000/api/bookings' : '/api/bookings';
@@ -1665,6 +1758,12 @@ document.addEventListener('DOMContentLoaded', () => {
     wizardForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearWizardStatus();
+
+        if (!validateBookingContactFields(wizardForm)) return;
+        if (!wizardForm.checkValidity()) {
+            wizardForm.reportValidity();
+            return;
+        }
 
         const formData = new FormData(wizardForm);
         const formValues = Object.fromEntries(formData.entries());

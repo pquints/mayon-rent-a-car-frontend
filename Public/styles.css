@@ -1012,6 +1012,19 @@ section {
     border-color: #2b7a9e;
 }
 
+.input-group input.input-error {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.12);
+}
+
+.booking-field-error {
+    display: block;
+    margin-top: 6px;
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 600;
+}
+
 /* --- NAVIGATION BUTTONS --- */
 .form-navigation {
     display: flex;
