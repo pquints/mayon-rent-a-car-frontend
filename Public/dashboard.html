@@ -14,7 +14,7 @@
         }
     </script>
     <title>Mayon Rent a Car - Login Portal</title>
-    <link rel="stylesheet" href="dashboard-style.css?v=20261209-06">
+    <link rel="stylesheet" href="dashboard-style.css?v=20261210-01">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="icon" type="image/svg+xml" href="images/Mayon.svg?v=20260713">
     <link rel="shortcut icon" href="images/Mayon.svg?v=20260713">
@@ -1553,7 +1553,7 @@
         });
     </script>
     <script src="auth-utils.js?v=20261118-02"></script>
-    <script src="dashboard.js?v=20261209-06"></script>
+    <script src="dashboard.js?v=20261210-01"></script>
     
     <!-- USER FORM -->
     <div id="userModal" class="user-modal-overlay" style="display: none;">
@@ -1801,7 +1801,7 @@
                     <div class="quick-quote-field"><label for="qqSelfUnitBase">Unit base cost (₱ / day)</label><input type="number" id="qqSelfUnitBase" value="0" step="0.01" oninput="updateSelfDriveDiscountFromDays()"></div>
                     <div class="quick-quote-field"><label for="qqSelfDays">No. of days</label><input type="number" id="qqSelfDays" value="1" min="1" oninput="updateSelfDriveDiscountFromDays()"></div>
                     <div class="quick-quote-field"><label for="qqSelfOvertime">Overtime rate (₱ / hour)</label><input type="number" id="qqSelfOvertime" value="0" step="0.01" oninput="calculateTotalQuote()"></div>
-                    <div class="quick-quote-field"><label for="qqSelfOtHours">Overtime hours</label><input type="number" id="qqSelfOtHours" value="0" min="0" step="0.01" oninput="calculateTotalQuote()"></div>
+                    <div class="quick-quote-field"><label for="qqSelfOtHours">Overtime hours</label><input type="number" id="qqSelfOtHours" value="0" min="0" step="1" oninput="calculateTotalQuote()"><small>Rounds to whole hours: 30 minutes or less rounds down; 31 or more rounds up. 16+ hours adds one day.</small></div>
                     <div class="quick-quote-field"><label for="qqSelfDelivery">Delivery fee (₱)</label><input type="number" id="qqSelfDelivery" value="0" oninput="calculateTotalQuote()"></div>
                     <div class="quick-quote-field"><label for="qqSelfReturn">Return fee (₱)</label><input type="number" id="qqSelfReturn" value="0" oninput="calculateTotalQuote()"></div>
                     <div class="quick-quote-field"><label for="qqSelfDiscount">Multi-day discount (₱)</label><input type="number" id="qqSelfDiscount" value="0" min="0" step="0.01" oninput="calculateTotalQuote()"></div>

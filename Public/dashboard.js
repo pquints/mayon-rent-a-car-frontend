@@ -2620,14 +2620,15 @@ function getSelfDriveDurationFromBooking() {
 
     const pickup = new Date(`${pickupDate}T${pickupTime}`);
     const returns = new Date(`${returnDate}T${returnTime}`);
-    const durationHours = (returns.getTime() - pickup.getTime()) / (60 * 60 * 1000);
-    if (!Number.isFinite(durationHours) || durationHours <= 0) return { days: 1, overtimeHours: 0 };
+    const durationMinutes = (returns.getTime() - pickup.getTime()) / (60 * 1000);
+    if (!Number.isFinite(durationMinutes) || durationMinutes <= 0) return { days: 1, overtimeHours: 0 };
 
-    const wholeDays = Math.floor(durationHours / 24);
-    const overtimeHours = wholeDays > 0
-        ? Math.round((durationHours - wholeDays * 24) * 100) / 100
-        : 0;
-    return { days: Math.max(1, wholeDays), overtimeHours };
+    const wholeDays = Math.floor(durationMinutes / (24 * 60));
+    const excessMinutes = wholeDays > 0 ? durationMinutes - wholeDays * 24 * 60 : 0;
+    return normalizeSelfDriveOvertime(
+        Math.max(1, wholeDays),
+        roundSelfDriveOvertimeHours(excessMinutes)
+    );
 }
 
 function getSelfDriveRateForBooking() {
@@ -2772,22 +2773,26 @@ function getSystemQuoteDurationForValues(startValue, endValue) {
 
     const start = new Date(startValue);
     const end = new Date(endValue);
-    const totalHours = (end.getTime() - start.getTime()) / (60 * 60 * 1000);
-    if (!Number.isFinite(totalHours) || totalHours <= 0) {
+    const totalMinutes = (end.getTime() - start.getTime()) / (60 * 1000);
+    if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) {
         return { valid: false, error: 'Return date and time must be after pick-up.' };
     }
 
-    const fullDays = Math.floor(totalHours / 24);
-    const days = Math.max(1, fullDays);
-    const overtimeHours = fullDays > 0
-        ? Math.round((totalHours - fullDays * 24) * 100) / 100
-        : 0;
+    const totalHours = totalMinutes / 60;
+    const fullDays = Math.floor(totalMinutes / (24 * 60));
+    const excessMinutes = fullDays > 0 ? totalMinutes - fullDays * 24 * 60 : 0;
+    const normalizedOvertime = normalizeSelfDriveOvertime(
+        Math.max(1, fullDays),
+        roundSelfDriveOvertimeHours(excessMinutes)
+    );
     return {
         valid: true,
         totalHours,
         durationDays: totalHours / 24,
-        days,
-        overtimeHours
+        days: normalizedOvertime.days,
+        overtimeHours: normalizedOvertime.overtimeHours,
+        roundedOvertimeHours: normalizedOvertime.roundedOvertimeHours,
+        fullDayCapApplied: normalizedOvertime.fullDayCapApplied
     };
 }
 
@@ -2905,9 +2910,7 @@ async function openSystemQuotation(refNum) {
         document.getElementById('sqReturnFee').value = Number(returnFee?.rate) || 0;
         document.getElementById('sqSecurityDeposit').value = '5000';
         document.getElementById('sqRatesNotice').textContent =
-            overtimeRate.fullDayAfterHours
-                ? `Overtime converts to one full rental day at ${overtimeRate.fullDayAfterHours} excess hours.`
-                : 'No overtime-to-full-day conversion is configured for this vehicle type.';
+            `Overtime rounds to whole hours (30 minutes or less rounds down; 31 or more rounds up). At 16 overtime hours, it converts to one full day.${overtimeRate.fullDayAfterHours ? ` This vehicle also converts overtime to a full day at ${overtimeRate.fullDayAfterHours} hours.` : ''}`;
         document.getElementById('sqQuoteError').hidden = true;
         renderSystemQuoteAddOns(rates.addOns, booking);
         toggleSystemQuoteOverride('rate');
@@ -3004,15 +3007,19 @@ function recalculateSystemQuote(showValidation = false) {
 
     document.getElementById('sqComputedDuration').textContent = `${duration.durationDays.toFixed(2)} days`;
     document.getElementById('sqDurationBreakdown').textContent =
-        `${duration.days} ${duration.days === 1 ? 'day' : 'days'}${duration.overtimeHours ? ` + ${duration.overtimeHours} hrs OT` : ''}`;
+        duration.fullDayCapApplied
+            ? `${duration.days} days (includes +1 day for ${duration.roundedOvertimeHours} hrs OT)`
+            : `${duration.days} ${duration.days === 1 ? 'day' : 'days'}${duration.overtimeHours ? ` + ${duration.overtimeHours} hrs OT` : ''}`;
     const durationTier = getSelfDriveDurationTierForDays(duration.days);
     const rateArea = String(vehicleRate.area || vehicleRate.region || 'All Areas').trim();
     document.getElementById('sqAppliedRate').textContent =
         `Applied rate: ${_systemQuoteContext.vehicleType} · ${durationTier?.label || 'tier'} · ${rateArea}`;
     document.getElementById('sqRentalRateTotal').textContent = money(rentalRate);
-    document.getElementById('sqOvertimeTotal').textContent = convertedToFullDay
-        ? `${money(overtimeTotal)} (full-day conversion)`
-        : money(overtimeTotal);
+    document.getElementById('sqOvertimeTotal').textContent = duration.fullDayCapApplied
+        ? `${money(overtimeTotal)} (converted to +1 rental day)`
+        : convertedToFullDay
+            ? `${money(overtimeTotal)} (full-day conversion)`
+            : money(overtimeTotal);
     document.getElementById('sqAddOnsTotal').textContent = money(addOnsTotal);
     document.getElementById('sqLocationFeesTotal').textContent = money(deliveryFee + returnFee);
     document.getElementById('sqTotalAmount').textContent = money(totalAmount);
@@ -3092,6 +3099,8 @@ async function submitSystemQuotation() {
         durationDays: calculation.duration.durationDays,
         billableDays: calculation.duration.days,
         overtimeHours: calculation.duration.overtimeHours,
+        roundedOvertimeHoursBeforeFullDayCap: calculation.duration.roundedOvertimeHours,
+        overtimeFullDayCapApplied: calculation.duration.fullDayCapApplied,
         overtimeConvertedToFullDay: calculation.convertedToFullDay,
         overtimeConversionThresholdHours: calculation.conversionHours || null,
         systemDailyRate: Number(document.getElementById('sqSystemBaseRate').value) || 0,
@@ -3257,6 +3266,27 @@ function closeQuoteDrawer() {
     qqBtn?.focus({ preventScroll: true });
 }
 
+function roundSelfDriveOvertimeHours(excessMinutes) {
+    const minutes = Math.max(0, Number(excessMinutes) || 0);
+    const fullHours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes - fullHours * 60;
+    return fullHours + (remainingMinutes > 30 ? 1 : 0);
+}
+
+function normalizeSelfDriveOvertime(days, overtimeHours) {
+    let billableDays = Math.max(1, Number(days) || 1);
+    const hours = Math.max(0, Number(overtimeHours) || 0);
+    const wholeHours = roundSelfDriveOvertimeHours(hours * 60);
+    const fullDayCapApplied = wholeHours >= 16;
+    if (fullDayCapApplied) billableDays += 1;
+    return {
+        days: billableDays,
+        overtimeHours: fullDayCapApplied ? 0 : wholeHours,
+        fullDayCapApplied,
+        roundedOvertimeHours: wholeHours
+    };
+}
+
 
 function calculateTotalQuote() {
     let subtotal = 0;
@@ -3291,11 +3321,18 @@ function calculateTotalQuote() {
         subtotal = fuelCost + baseTotalCost + overtimeTotalCost + tolls + parking + driver + meals + lodging + misc;
     } else {
         const sBaseRate = parseFloat(document.getElementById("qqSelfUnitBase").value) || 0;
-        const sDays = parseFloat(document.getElementById("qqSelfDays").value) || 1;
+        const daysInput = document.getElementById("qqSelfDays");
+        const overtimeHoursInput = document.getElementById("qqSelfOtHours");
+        const rawDays = parseFloat(daysInput.value) || 1;
+        const rawOvertimeHours = parseFloat(overtimeHoursInput.value) || 0;
+        const normalizedOvertime = normalizeSelfDriveOvertime(rawDays, rawOvertimeHours);
+        const sDays = normalizedOvertime.days;
+        const sOtHours = normalizedOvertime.overtimeHours;
+        if (normalizedOvertime.fullDayCapApplied) daysInput.value = sDays;
+        overtimeHoursInput.value = sOtHours;
         const selfBaseTotal = sBaseRate * sDays;
 
         const sOtRate = parseFloat(document.getElementById("qqSelfOvertime").value) || 0;
-        const sOtHours = parseFloat(document.getElementById("qqSelfOtHours").value) || 0;
         const selfOvertimeTotal = sOtRate * sOtHours;
 
         const sDel = parseFloat(document.getElementById("qqSelfDelivery").value) || 0;
